@@ -109,3 +109,7 @@ When `spectral_attacks_v21` receives sample-indexed chunks, it now aligns frames
 ## v0.29 — transform-cache retained-buffer budget
 
 The transform cache now rejects reversibly read-only NumPy-owned inputs and requires immutable byte-backed PCM. Its cap includes the retained source allocation and copied transform outputs, and reports each component. This only bounds the transform cache itself; `Graph._values`, temporary working buffers, and opaque nested arrays remain outside the cap. Complete R2-02 with DAG-wide accounting/reclamation before claiming a review-wide memory bound. See `ENGINEERING_V29.md`.
+
+## v0.30 — observed post-roll for attack boundaries
+
+`spectral_attacks_v21` may now consume a contiguous same-stream PCMChunk as post-roll, enabling candidates near the analyzed chunk's right edge to use real future waveform support rather than being censored solely due to the chunk limit. A synthetic 48 kHz split reproducer verifies the event becomes a candidate with 100 ms post-roll. This is not seam-equivalence: normalization/thresholds remain buffer-local, ownership and merge are not automated, and the 20-second cap stays. See `ENGINEERING_V30.md`.

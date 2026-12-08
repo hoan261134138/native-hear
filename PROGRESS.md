@@ -1,3 +1,14 @@
+# NativeEar v0.30 progress
+
+## v0.30 verified batch
+
+- `spectral_attacks_v21` accepts optional actual adjacent `PCMChunk` post-roll, validates known matching stream identity/sample rate/channels and exact sample continuity, and uses observed future samples to decide right-edge censoring.
+- Reproduced the documented 48 kHz seam case: whole-array detection reported 0.23 s; the 0.257 s split censored it at the left chunk's right edge and at the next chunk's left edge. Supplying 100 ms of contiguous post-roll lets the owning left chunk report the 0.23 s candidate.
+- This is not seam-equivalent detection: per-buffer novelty normalization and threshold statistics remain local; no automatic chunk orchestrator/ownership merge exists. The 20-second cap remains.
+- Focused post-roll tests: 2 passed. Cumulative base-only suite: 149 passed, 0 skipped. Full explicit allowlist: 185 tests, 10 import errors because Torch is unavailable, 175 remaining passed, 0 skipped.
+- Seven Linux runs, synthetic 48 kHz mono with 100 ms post-roll: detector p50 23.402 ms / p95 31.678 ms; median Python-traced peak 7,043,555 bytes. This includes NumPy/SciPy allocations and is not process RSS or a Windows measurement.
+- No semantic-hearing or quality generalization claim.
+
 # NativeEar v0.29 progress
 
 ## v0.29 verified batch

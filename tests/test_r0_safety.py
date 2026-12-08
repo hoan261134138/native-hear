@@ -91,6 +91,27 @@ class R0Safety(unittest.TestCase):
         self.assertTrue(any(row["side"] == "left" and row["status"] == "boundary_censored_candidate"
                             for row in report["boundary_candidates"]))
 
+    def test_post_roll_supplies_observed_right_boundary_support(self):
+        sr=48000;split=round(.257*sr);onset=round(.24*sr);stream_id="post-roll-support"
+        t=np.arange(split+sr//10)/sr
+        x=np.zeros(len(t));x[onset:]=.25*np.sin(2*np.pi*440*t[onset:])
+        current=PCMChunk(x[:split,None],sr,0,stream_id=stream_id)
+        following=PCMChunk(x[split:,None],sr,split,stream_id=stream_id)
+        without=spectral_attacks_v21(current)
+        with_context=spectral_attacks_v21(current,post_roll=following)
+        self.assertTrue(any(row["side"]=="right" for row in without["boundary_candidates"]))
+        self.assertTrue(any(abs(candidate-.23)<.02 for candidate in with_context["candidates_s"]))
+        self.assertFalse(any(row["side"]=="right" for row in with_context["boundary_candidates"]))
+        self.assertEqual(with_context["right_boundary_status"],"contiguous_post_roll")
+        self.assertEqual(with_context["post_roll_samples"],sr//10)
+
+    def test_post_roll_requires_matching_adjacent_pcm(self):
+        sr=48000;stream_id="post-roll-contract"
+        current=PCMChunk(np.zeros((sr//10,1)),sr,0,stream_id=stream_id)
+        wrong=PCMChunk(np.zeros((sr//10,1)),sr,current.end_sample+1,stream_id=stream_id)
+        with self.assertRaises(ValueError):
+            spectral_attacks_v21(current,post_roll=wrong)
+
     def test_short_pre_roll_does_not_confirm_events_inside_missing_window(self):
         sr=48000;stream_id='short-pre-roll'
         context=PCMChunk(np.zeros((sr//100,1)),sr,0,stream_id=stream_id)
