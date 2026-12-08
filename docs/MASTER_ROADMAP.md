@@ -101,3 +101,7 @@ The spectral detector now requires real contiguous pre-roll at least half the lo
 ## v0.27 — real FFmpeg validation checkpoint
 
 System FFmpeg/ffprobe 6.1.1 enabled real FLAC decode and disposable MP4 render coverage tests. The base-only suite passes with no skips; full explicit allowlist remains blocked on optional Torch imports. The package is not bundled or added as a required dependency. The source remains unchanged from v0.26; this checkpoint records verification and the corrected streaming benchmark. See `ENGINEERING_V27.md`.
+
+## v0.28 — globally anchored spectral frame grid
+
+When `spectral_attacks_v21` receives sample-indexed chunks, it now aligns frames to global sample multiples rather than the local pre-roll buffer start and reports the grid origin/hop. A regression test covers non-hop-aligned starts. This improves timing-coordinate consistency only; local normalization, right-context buffering, and chunk-boundary event ownership are not yet seam-equivalent. Keep the 20-second limit until those properties are implemented and measured. See `ENGINEERING_V28.md`.

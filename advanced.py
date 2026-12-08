@@ -104,8 +104,14 @@ def spectral_attacks_v21(x,sr=None,pre_roll=None):
             raise ValueError('pre-roll channel count must match analyzed audio')
         if len(context)>5*sr:
             raise ValueError('pre-roll is limited to five seconds')
-    offset=len(context);combined=np.concatenate((context,x),axis=0) if offset else x
-    hop=max(1,round(sr*.005)); tracks=[]
+    offset=len(context);hop=max(1,round(sr*.005))
+    combined=np.concatenate((context,x),axis=0) if offset else x
+    grid_origin_sample=(pre_roll.start_sample if pre_roll is not None else target_chunk.start_sample) if target_chunk is not None else 0
+    grid_padding=grid_origin_sample%hop if target_chunk is not None else 0
+    if grid_padding:
+        combined=np.concatenate((np.zeros((grid_padding,x.shape[1])),combined),axis=0)
+    analysis_offset=offset+grid_padding
+    tracks=[]
     for seconds in (.012,.032,.08):
         n=min(len(combined),max(16,round(sr*seconds))); step=min(n,hop)
         _,t,z=signal.stft(combined.T,fs=sr,nperseg=n,noverlap=n-step,boundary='zeros',padded=True,axis=-1)
@@ -115,12 +121,12 @@ def spectral_attacks_v21(x,sr=None,pre_roll=None):
     peaks,_=signal.find_peaks(np.r_[0,novelty,0],height=threshold,distance=max(1,round(.045*sr/hop)))
     candidates=[];boundary_candidates=[]
     support_s=.04
-    longest_window=min(len(combined),max(16,round(sr*.08)))
+    longest_window=min(len(context)+len(x),max(16,round(sr*.08)))
     required_pre_roll=max(8,longest_window//2)
     left_unobserved_samples=max(0,required_pre_roll-offset)
     for i in peaks-1:
         if 0<=i<len(grid):
-            time_s=float(grid[i]-offset/sr)
+            time_s=float(grid[i]-analysis_offset/sr)
             if time_s<0:
                 if offset and time_s>=-support_s:
                     boundary_candidates.append({'side':'left','status':'boundary_censored_candidate','time_s':0.0,'timing_interval_s':[max(-support_s,time_s-support_s),min(0.0,time_s+support_s)]})
@@ -136,7 +142,7 @@ def spectral_attacks_v21(x,sr=None,pre_roll=None):
     sufficient_context=offset>=required_pre_roll
     boundary_status=('contiguous_pre_roll' if sufficient_context else
                      'insufficient_pre_roll' if offset else 'left_context_unobserved')
-    return {'detector_version':'v0.21','candidates_s':candidates,'boundary_candidates':boundary_candidates,'times_s':grid-offset/sr,'novelty':novelty,'resolution_s':hop/sr,'boundary_status':boundary_status,'left_boundary_uncertain':not sufficient_context,'pre_roll_samples':offset,'required_pre_roll_samples':required_pre_roll,'left_unobserved_support_s':left_unobserved_samples/sr,'right_boundary_status':'right_context_unobserved','analysis_padding':'zero_extension_for_centered_windows','warning':'Spectral attack candidates; centered windows can precede physical contact. Pre-roll continuity is based on decoder stream identity and sample indexes; edge candidates remain censored, not confirmed physical onsets.'}
+    return {'detector_version':'v0.21','candidates_s':candidates,'boundary_candidates':boundary_candidates,'times_s':grid-analysis_offset/sr,'novelty':novelty,'resolution_s':hop/sr,'boundary_status':boundary_status,'left_boundary_uncertain':not sufficient_context,'pre_roll_samples':offset,'required_pre_roll_samples':required_pre_roll,'left_unobserved_support_s':left_unobserved_samples/sr,'frame_grid_origin_sample':grid_origin_sample-grid_padding,'frame_grid_hop_samples':hop,'right_boundary_status':'right_context_unobserved','analysis_padding':'zero_extension_for_centered_windows','warning':'Spectral attack candidates; centered windows can precede physical contact. Pre-roll continuity is based on decoder stream identity and sample indexes; edge candidates remain censored, not confirmed physical onsets.'}
 
 
 def rhythm_grid(x,sr):

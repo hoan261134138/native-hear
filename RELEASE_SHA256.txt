@@ -5,3 +5,4 @@ dbd67fe54aa0faf63ac3b00ee9d48c53a44905ffb3133c1eba073303b4a005c0  NativeEar-v0.2
 fa38ee58ab01b1f33214614c664bf948152a43302cffcdc2d99e8ca4393d3fdc  NativeEar-v0.25-source.zip
 39a40eb8c6f413c656c016cf7072db4e076c43fc3e2b97e564ff7afaca42299a  NativeEar-v0.26-source.zip
 e0928f20e9ccc54d9009059ef5dcaf4be07089531e6f5629483ac8dc5377b9b9  NativeEar-v0.27-source.zip
+e37bd63d660e4f1f5a95fd2268c3fdf222e82929201a4e930b45d674b5379f3b  NativeEar-v0.28-source.zip

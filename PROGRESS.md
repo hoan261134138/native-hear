@@ -1,4 +1,13 @@
-# NativeEar v0.27 progress
+# NativeEar v0.28 progress
+
+## v0.28 verified batch
+
+- `spectral_attacks_v21` now pads the combined context by the absolute sample-start modulo the analysis hop, so its frame times map onto global sample multiples for non-hop-aligned PCMChunk starts.
+- Reports expose `frame_grid_origin_sample` and `frame_grid_hop_samples`; a deterministic test verifies all returned times for arbitrary pre-roll starts.
+- This is only frame-coordinate alignment, not seam-equivalent detection. Candidate normalization remains buffer-local; post-roll ownership and exact split-vs-whole parity remain open. The 20-second cap is unchanged.
+- Focused safety tests: 20 passed. Cumulative base-only suite: 145 passed, 0 skipped.
+- 1-second 48 kHz mono synthetic detector with 100 ms pre-roll, seven Linux runs: p50 20.29 ms, p95 29.10 ms, median Python-traced peak 19.97 MiB. No Windows/Ryzen or process-RSS claim.
+- Full explicit no-training allowlist: 181 tests, 10 Torch import errors, 171 passed, 0 skipped.
 
 ## v0.27 real-tool validation
 

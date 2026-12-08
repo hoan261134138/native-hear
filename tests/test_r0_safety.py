@@ -105,6 +105,16 @@ class R0Safety(unittest.TestCase):
         self.assertFalse(any(t<.03 for t in report['candidates_s']))
         self.assertTrue(any(row['side']=='left' for row in report['boundary_candidates']))
 
+    def test_chunk_spectral_frame_grid_uses_global_sample_origin(self):
+        sr=48000;stream_id='global-frame-grid';hop=round(sr*.005)
+        context_start=2001;context=PCMChunk(np.zeros((sr//10,1)),sr,context_start,stream_id=stream_id)
+        current=PCMChunk(np.zeros((sr,1)),sr,context.end_sample,stream_id=stream_id)
+        report=spectral_attacks_v21(current,pre_roll=context)
+        absolute_samples=(report['times_s']+current.start_sample/sr)*sr
+        np.testing.assert_allclose(absolute_samples/hop,np.round(absolute_samples/hop),rtol=0,atol=1e-10)
+        self.assertEqual(report['frame_grid_origin_sample'],context_start-context_start%hop)
+        self.assertEqual(report['frame_grid_hop_samples'],hop)
+
     def test_unassigned_residual_is_not_a_source_candidate(self):
         stems = np.stack((np.full((8, 1), .4), np.full((8, 1), .1)))
         sources, residual = partition_source_candidates(
