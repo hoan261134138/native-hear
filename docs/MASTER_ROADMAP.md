@@ -93,3 +93,7 @@ SciPy's mmap-incompatible packed 24-bit PCM no longer triggers a whole-file read
 ## v0.25 — cumulative packet timestamp drift
 
 Render packet inspection now tracks signed cumulative offsets in addition to pairwise gaps and overlaps. Repeated individually sub-tolerance offsets that cumulatively exceed tolerance fail closed even when packet and stream extents appear aligned. A regression fixture reproduces the former false continuity result. Packet timestamps still do not verify decoded-sample or audible continuity. See `ENGINEERING_V25.md`.
+
+## v0.26 — sufficient centered-window pre-roll
+
+The spectral detector now requires real contiguous pre-roll at least half the longest centered STFT window to claim complete left context. If pre-roll is absent or shorter, events in the remaining unobserved support are returned as censored candidates, while events beyond that region remain detectable. Synthetic edge/interior tests and cumulative regression pass; detector timing and full-array processing remain limitations. See `ENGINEERING_V26.md`.

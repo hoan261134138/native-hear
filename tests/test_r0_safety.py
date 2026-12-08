@@ -91,6 +91,20 @@ class R0Safety(unittest.TestCase):
         self.assertTrue(any(row["side"] == "left" and row["status"] == "boundary_censored_candidate"
                             for row in report["boundary_candidates"]))
 
+    def test_short_pre_roll_does_not_confirm_events_inside_missing_window(self):
+        sr=48000;stream_id='short-pre-roll'
+        context=PCMChunk(np.zeros((sr//100,1)),sr,0,stream_id=stream_id)
+        t=np.arange(sr)/sr
+        x=np.zeros(sr);active=(t>=.01)&(t<.08)
+        x[active]=.5*np.sin(2*np.pi*440*(t[active]-.01))
+        current=PCMChunk(x[:,None],sr,context.end_sample,stream_id=stream_id)
+        report=spectral_attacks_v21(current,pre_roll=context)
+        self.assertEqual(report['boundary_status'],'insufficient_pre_roll')
+        self.assertEqual(report['left_unobserved_support_s'],.03)
+        self.assertTrue(report['left_boundary_uncertain'])
+        self.assertFalse(any(t<.03 for t in report['candidates_s']))
+        self.assertTrue(any(row['side']=='left' for row in report['boundary_candidates']))
+
     def test_unassigned_residual_is_not_a_source_candidate(self):
         stems = np.stack((np.full((8, 1), .4), np.full((8, 1), .1)))
         sources, residual = partition_source_candidates(

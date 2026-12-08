@@ -1,4 +1,12 @@
-# NativeEar v0.25 progress
+# NativeEar v0.26 progress
+
+## v0.26 verified batch
+
+- The spectral onset detector computes the minimum pre-roll required by its longest centered window. Insufficient but real pre-roll is reported as `insufficient_pre_roll`; no context is `left_context_unobserved`; both set `left_boundary_uncertain`.
+- Candidates whose support intersects missing left context are now reported as `boundary_censored_candidate`, while events outside that interval remain detectable. Synthetic checks cover 10 ms pre-roll against a 40 ms required context and a later retained interior event.
+- Focused safety suite: 19 passed. Cumulative base-only suite: 144 passed, 2 FFmpeg-dependent skips.
+- Linux 1-second 48 kHz mono synthetic detector benchmark (7 runs): no-pre-roll p50/p95 17.80/25.26 ms, 17.72 MiB traced peak; adequate pre-roll 19.48/22.27 ms, 19.88 MiB. This is not process RSS or a Windows measurement.
+- No trained parameters, model files or external code added.
 
 ## v0.25 verified batch
 
