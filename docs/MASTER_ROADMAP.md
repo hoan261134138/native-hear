@@ -89,3 +89,7 @@ The RMS detector now excludes the artificial first novelty value, applies a medi
 ## v0.24 — bounded integer PCM WAV fallback
 
 SciPy's mmap-incompatible packed 24-bit PCM no longer triggers a whole-file read. The fallback uses standard-library `wave` iteration and decodes 8/16/24/32-bit uncompressed integer PCM in bounded frame chunks; unsupported/compressed fallback formats fail explicitly. Exact integer-normalization fixtures and a synthetic bounded-allocation run passed. No duration cap was increased. See `ENGINEERING_V24.md`, `UPSTREAM_SOURCES.md` and `PROGRESS.md`.
+
+## v0.25 — cumulative packet timestamp drift
+
+Render packet inspection now tracks signed cumulative offsets in addition to pairwise gaps and overlaps. Repeated individually sub-tolerance offsets that cumulatively exceed tolerance fail closed even when packet and stream extents appear aligned. A regression fixture reproduces the former false continuity result. Packet timestamps still do not verify decoded-sample or audible continuity. See `ENGINEERING_V25.md`.

@@ -5,6 +5,7 @@
 - Keep media processing bounded. Do not remove legacy duration limits until every consumer supports chunking, cancellation, explicit coverage and bounded memory.
 - WAV fallback paths must stay frame-chunked; never silently retry a whole-file read when memory mapping is unsupported.
 - Distinguish decoded-sample coverage from media presentation timestamps and continuity. Unknown coverage is not silence; matching durations do not prove synchronization.
+- Packet continuity gates must account for accumulated sub-tolerance timestamp offsets, not just compare adjacent packet pairs independently.
 - Boundary-aware onset context must be actual contiguous same-stream PCM chunks; caller-asserted padding, pre-roll duration or boundary labels are not evidence. Events whose support crosses a clip edge remain censored candidates.
 - `PCMChunk.samples` must be immutable at the backing-buffer level, not only have NumPy's writeable flag cleared.
 - Onset thresholds must not let a loud event erase weak following events or let startup padding create a time-zero onset; test both against steady-tone and quiet-after-loud fixtures.

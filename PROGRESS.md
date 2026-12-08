@@ -1,4 +1,12 @@
-# NativeEar v0.24 progress
+# NativeEar v0.25 progress
+
+## v0.25 verified batch
+
+- Render packet continuity now tracks cumulative signed boundary offset. Repeated 15 ms gaps with a 20 ms pairwise tolerance previously passed when the final extent matched; the same fixture now fails closed after accumulated offset exceeds tolerance.
+- Output reports the first cumulative deviation and maximum absolute cumulative offset; packet checks still do not establish decoded-sample continuity or audible coverage.
+- Focused packet/safety suite: 26 tests run, 25 passed, 1 FFmpeg-dependent skip. Cumulative base-only suite: 143 passed, 2 FFmpeg-dependent skips.
+- Synthetic 10,000-packet contiguous list: p50 86.48 ms, p95 98.61 ms, 0.81 MiB median incremental Python-traced allocation (input list excluded). Linux only; not an FFmpeg or Windows end-to-end benchmark.
+- No dependencies or source code were added; no training or model/data acquisition.
 
 ## v0.24 verified batch
 

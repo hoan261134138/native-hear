@@ -31,6 +31,12 @@ class RenderCoverage(unittest.TestCase):
         self.assertTrue(overlap['overlaps'])
         self.assertEqual(assess_packet_pts([],0,2)['status'],'unknown')
         self.assertEqual(assess_packet_pts([('N/A',.5)],0,2)['status'],'unknown')
+    def test_packet_cumulative_subtolerance_drift(self):
+        packets=[(i*1.015,1.) for i in range(5)]
+        result=assess_packet_pts(packets,0,5.06,tolerance_s=.02)
+        self.assertEqual(result['status'],'discontinuous_packet_timestamps')
+        self.assertEqual(result['cumulative_deviation']['reason'],'accumulated_subtolerance_packet_offsets')
+        self.assertGreater(result['max_cumulative_offset_s'],.02)
     @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'),'ffmpeg required')
     def test_real_render_and_mcp(self):
         with tempfile.TemporaryDirectory() as d:
