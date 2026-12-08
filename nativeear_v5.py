@@ -10,7 +10,7 @@ import numpy as np
 from scipy import signal, optimize
 from scipy.io import wavfile
 from nativeear import audio, read_wav, analyze, db, pitch_direction
-from advanced import pursue, spectral_attacks, rhythm_grid, masking_proxy
+from advanced import ChunkedSpectralAttackAnalyzer, pursue, spectral_attacks, rhythm_grid, masking_proxy
 from ear_v3 import fingerprint_search, quality
 from pcm_v21 import PCMChunk, iter_float32_pcm
 
@@ -187,6 +187,20 @@ def iter_decode_media(path,max_seconds=MAX_SECONDS,*,chunk_frames=DECODE_CHUNK_F
                 process.stdout.close()
             if process is not None and process.poll() is None:
                 process.kill();process.wait()
+
+def iter_spectral_attack_reports(path,max_seconds=MAX_SECONDS,*,chunk_frames=DECODE_CHUNK_FRAMES,block_samples=None,context_samples=None):
+    """Decode bounded PCM chunks and yield fixed-block spectral attack reports."""
+    analyzer=None
+    for chunk in iter_decode_media(path,max_seconds,chunk_frames=chunk_frames):
+        if analyzer is None:
+            analyzer=ChunkedSpectralAttackAnalyzer(
+                chunk.sample_rate,chunk.stream_id,
+                block_samples=block_samples,context_samples=context_samples,
+            )
+        yield from analyzer.feed(chunk)
+    if analyzer is None:
+        raise ValueError('media contains no decoded audio samples')
+    yield from analyzer.finish()
 
 def decode_media(path,max_seconds=MAX_SECONDS):
     """Compatibility adapter returning one native-rate stereo/mono array."""

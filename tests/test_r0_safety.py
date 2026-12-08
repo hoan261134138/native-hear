@@ -14,7 +14,7 @@ from scipy.io import wavfile
 from advanced import ChunkedSpectralAttackAnalyzer, spectral_attacks, spectral_attacks_v20, spectral_attacks_v21
 from nativeear import analyze, audio, features, read_wav
 from nativeear_v11 import partition_source_candidates, preserve_unassigned_residual
-from nativeear_v5 import _run, decode_media, iter_decode_media
+from nativeear_v5 import _run, decode_media, iter_decode_media, iter_spectral_attack_reports
 from pcm_v21 import CoverageSpan, PCMChunk, iter_float32_pcm
 from render_coverage_v20 import assess_extent
 
@@ -165,6 +165,22 @@ class R0Safety(unittest.TestCase):
         self.assertLessEqual(resources["buffered_pcm_samples"],context)
         self.assertLessEqual(resources["peak_buffered_pcm_bytes"],(block+2*context+size)*4)
         self.assertEqual(resources["buffered_pcm_bytes"],context*4)
+
+    def test_decoded_attack_reports_ignore_decoder_read_size(self):
+        sr=16000;t=np.arange(sr*1.35)/sr;x=np.zeros(len(t),dtype=np.float32)
+        active=t>=.37;x[active]=.3*np.sin(2*np.pi*440*(t[active]-.37))
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/"chunked.wav"
+            wavfile.write(path,sr,x)
+            settings=dict(max_seconds=2,block_samples=sr//2,context_samples=sr//10)
+            small=list(iter_spectral_attack_reports(path,chunk_frames=257,**settings))
+            large=list(iter_spectral_attack_reports(path,chunk_frames=4096,**settings))
+        self.assertEqual(len(small),len(large))
+        for a,b in zip(small,large):
+            self.assertEqual(a["candidates_s"],b["candidates_s"])
+            self.assertEqual(a["boundary_candidates"],b["boundary_candidates"])
+            np.testing.assert_array_equal(a["times_s"],b["times_s"])
+            np.testing.assert_array_equal(a["novelty"],b["novelty"])
 
     def test_short_pre_roll_does_not_confirm_events_inside_missing_window(self):
         sr=48000;stream_id='short-pre-roll'

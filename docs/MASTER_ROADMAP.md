@@ -121,3 +121,7 @@ The transform cache now rejects reversibly read-only NumPy-owned inputs and requ
 ## v0.32 — decoder-split-independent attack blocks
 
 Added opt-in `ChunkedSpectralAttackAnalyzer`, which normalizes arbitrary decoder chunking to fixed blocks anchored at stream origin and uses actual contiguous pre/post context. It rejects gaps/metadata changes, prunes buffered PCM and reports queue bytes. Regression tests compare exact outputs across varied decoder split points. This is partition invariance under the same fixed-block schedule, not whole-record parity; integrated review remains array-based and the 20-second cap remains. See `ENGINEERING_V32.md`.
+
+## v0.33 — decoder-to-streaming-attack integration
+
+`iter_spectral_attack_reports` now feeds `iter_decode_media` directly into the fixed-block analyzer and yields reports incrementally. Its default remains 20 seconds; the decoder-supported explicit maximum is 60 seconds for this attack-only API. The full integrated review still joins arrays and remains capped at 20 seconds. Read-size split parity is tested; whole-record parity and migration of all analysis stages remain open. See `ENGINEERING_V33.md`.

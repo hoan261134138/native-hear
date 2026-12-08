@@ -1,3 +1,13 @@
+# NativeEar v0.33 progress
+
+## v0.33 verified batch
+
+- Added `iter_spectral_attack_reports`, connecting the existing bounded native decoder iterator directly to `ChunkedSpectralAttackAnalyzer`; reports are yielded as blocks complete and the trailing block is flushed at EOF.
+- Default duration limit is unchanged at 20 seconds; callers may explicitly use the decoder's existing 60-second ceiling for this attack-only iterator. The integrated multi-analysis `review()` path still decodes/join arrays and retains its 20-second limit.
+- Decoder read sizes 257 and 4096 frames produce exact matching per-block candidate, boundary, frame-time and novelty outputs in a WAV regression.
+- Focused decoder integration test: passed. Cumulative base-only suite: 154 passed, 0 skipped. Full explicit allowlist: 190 tests, 10 import errors because Torch is unavailable, 180 remaining passed, 0 skipped.
+- Seven Linux runs, 2-second 16 kHz mono WAV, 257-frame decoder reads, 0.5-second blocks and 100 ms context: decode-to-report p50 85.687 ms / p95 102.306 ms; median Python-traced peak 4,668,421 bytes. Not process RSS or Windows-target performance.
+
 # NativeEar v0.32 progress
 
 ## v0.32 verified batch
@@ -5,7 +15,7 @@
 - Added opt-in `ChunkedSpectralAttackAnalyzer`: it accumulates decoder chunks into fixed, stream-origin-anchored analysis blocks, supplies real pre/post context, enforces stream/sample continuity and stable rate/channel/dtype, and emits completed block reports before stream finish.
 - Exact per-block novelty arrays, times, candidates and censored boundaries are invariant to decoder split points in regression fixtures, including 257-frame input fragments.
 - Internal PCM queue is pruned to the preceding context plus pending block/following context; resource reporting exposes current and peak retained PCM bytes. Test bounds this for a 2-second stream delivered in small fragments.
-- This guarantees invariance to *decoder chunk partitioning* for the fixed block schedule, not parity with whole-recording detection. The integrated review path is not yet migrated; 20-second cap remains.
+- This guarantees invariance to *decoder chunk partitioning* for the fixed block schedule, not parity with whole-recording detection. `iter_spectral_attack_reports` uses the decoder iterator, but the integrated multi-analysis review path is not yet migrated; its 20-second cap remains.
 - Focused analyzer tests: 3 passed. Cumulative base-only suite: 153 passed, 0 skipped. Full explicit allowlist: 189 tests, 10 import errors because Torch is unavailable, 179 remaining passed, 0 skipped.
 - Seven Linux runs, 2 seconds of 16 kHz mono float32 delivered in 257-frame chunks: analyzer p50 76.683 ms / p95 81.893 ms; median Python-traced peak 4,656,885 bytes; peak internally queued PCM 45,332 bytes and final queue 6,400 bytes. These are not process RSS or Windows-target measurements.
 
