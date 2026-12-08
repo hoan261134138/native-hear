@@ -1,3 +1,12 @@
+# NativeEar v0.31 progress
+
+## v0.31 verified batch
+
+- `Graph.report()` now traverses retained stage outputs through mappings, sequences and dataclasses, deduplicates NumPy backing allocations across views/stages, and reports total bytes, allocation count, per-stage byte estimates and opaque value types.
+- The report is observational only: it is not a memory cap, does not account for temporary working arrays, native library allocations or opaque object internals, and stage totals can overlap when buffers are shared.
+- Focused graph-accounting test: passed. Cumulative base-only suite: 150 passed, 0 skipped. Full explicit allowlist: 186 tests, 10 import errors because Torch is unavailable, 176 remaining passed, 0 skipped.
+- Seven Linux runs, eight 96,000-sample view outputs sharing one 384,000-byte PCM allocation: report p50 0.175 ms / p95 0.256 ms; median Python-traced peak 13,808 bytes. Unique report total was 384,000 bytes across one allocation; summed per-stage figures were 3,456,000 bytes because stages share the same allocation. This is diagnostic overhead, not full-review or Windows performance.
+
 # NativeEar v0.30 progress
 
 ## v0.30 verified batch

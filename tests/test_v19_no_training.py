@@ -17,6 +17,14 @@ class GraphChecks(unittest.TestCase):
         g=Graph().add('a',('b',),lambda x:x);self.assertRaises(ValueError,g.get,'a');g.add('b',('a',),lambda x:x);self.assertRaises(ValueError,g.get,'a')
     def test_failure_not_cached(self):
         g=Graph().add('bad',(),lambda:1/0);self.assertRaises(ZeroDivisionError,g.get,'bad');self.assertEqual(g.report()['executed'],[])
+    def test_graph_report_deduplicates_nested_numpy_views(self):
+        payload=np.arange(100,dtype=np.float32).tobytes()
+        g=Graph().add('pcm',(),lambda:np.frombuffer(payload,dtype=np.float32))
+        g.add('summary',('pcm',),lambda a:{'samples':a[::2].view()})
+        g.get('summary');report=g.report()
+        self.assertEqual(report['retained_numpy_bytes'],len(payload))
+        self.assertEqual(report['retained_numpy_allocations'],1)
+        self.assertEqual(report['numpy_bytes_by_stage'],{'pcm':len(payload),'summary':len(payload)})
     def test_exact_cache(self):
         a=np.frombuffer(np.arange(20,dtype=float).tobytes(),dtype=float);c=TransformCache(1024);f=lambda x,s:x*2
         r=c.get(a,16000,('f',),f);self.assertIs(r,c.get(a,16000,('f',),f));self.assertEqual(c.hits,1);self.assertRaises(ValueError,r.setflags,write=True)

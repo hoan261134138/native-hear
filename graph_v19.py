@@ -1,7 +1,32 @@
 """Request-local dependency executor and exact transform reuse. No global mutable cache."""
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, is_dataclass
 import time
 import numpy as np
+
+def _numpy_allocations(value):
+    seen=set();allocations={};opaque=set()
+    def visit(item):
+        identity=id(item)
+        if identity in seen:return
+        seen.add(identity)
+        if isinstance(item,np.ndarray):
+            root=item
+            while isinstance(root.base,np.ndarray):root=root.base
+            storage=root.base if root.base is not None else root
+            size=(storage.nbytes if isinstance(storage,memoryview) else
+                  len(storage) if isinstance(storage,(bytes,bytearray)) else
+                  storage.nbytes if isinstance(storage,np.ndarray) else root.nbytes)
+            allocations[id(storage)]=(storage,int(size))
+        elif isinstance(item,dict):
+            for key,child in item.items():visit(key);visit(child)
+        elif isinstance(item,(tuple,list,set,frozenset)):
+            for child in item:visit(child)
+        elif is_dataclass(item) and not isinstance(item,type):
+            for field in fields(item):visit(getattr(item,field.name))
+        elif not isinstance(item,(str,bytes,bytearray,int,float,bool,type(None))):
+            opaque.add(type(item).__module__+'.'+type(item).__qualname__)
+    visit(value)
+    return {key:size for key,(_,size) in allocations.items()},opaque
 
 @dataclass(frozen=True)
 class Stage:
@@ -25,7 +50,13 @@ class Graph:
             value=stage.function(*args);self.timings[name]=time.perf_counter()-t;self._values[name]=value;return value
         finally:self._running.remove(name)
     def report(self):
-        return {'executed':list(self._values),'not_requested':sorted(set(self._stages)-self._values.keys()),'dependencies':{k:list(v.dependencies) for k,v in self._stages.items()},'stage_wall_seconds':dict(self.timings),'reuse_hits':self.hits}
+        stage_allocations={};opaque={}
+        retained={}
+        for name,value in self._values.items():
+            arrays,unknown=_numpy_allocations(value);stage_allocations[name]=sum(arrays.values())
+            opaque[name]=sorted(unknown)
+            retained.update(arrays)
+        return {'executed':list(self._values),'not_requested':sorted(set(self._stages)-self._values.keys()),'dependencies':{k:list(v.dependencies) for k,v in self._stages.items()},'stage_wall_seconds':dict(self.timings),'reuse_hits':self.hits,'retained_numpy_bytes':sum(retained.values()),'retained_numpy_allocations':len(retained),'numpy_bytes_by_stage':stage_allocations,'opaque_value_types_by_stage':opaque}
 
 class TransformCache:
     """Only reuse a named, explicitly versioned pure transform of immutable PCM.

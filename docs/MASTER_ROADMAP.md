@@ -113,3 +113,7 @@ The transform cache now rejects reversibly read-only NumPy-owned inputs and requ
 ## v0.30 — observed post-roll for attack boundaries
 
 `spectral_attacks_v21` may now consume a contiguous same-stream PCMChunk as post-roll, enabling candidates near the analyzed chunk's right edge to use real future waveform support rather than being censored solely due to the chunk limit. A synthetic 48 kHz split reproducer verifies the event becomes a candidate with 100 ms post-roll. This is not seam-equivalence: normalization/thresholds remain buffer-local, ownership and merge are not automated, and the 20-second cap stays. See `ENGINEERING_V30.md`.
+
+## v0.31 — graph-retained NumPy array reporting
+
+`Graph.report()` now traverses executed outputs' mappings, sequences and dataclasses to report unique NumPy backing allocations overall and per stage, including shared-view deduplication and opaque-type caveats. This is retained-array observability, not peak memory or a cap; temporary/native/opaque memory and graph value reclamation remain open under R2-02. See `ENGINEERING_V31.md`.

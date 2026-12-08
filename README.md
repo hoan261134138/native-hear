@@ -1,14 +1,14 @@
-# NativeEar v0.30 — observed right-context attack support
+# NativeEar v0.31 — dependency graph array accounting
 
 The complete cumulative **source-only** acoustic analyzer and trainable local model. NativeEar analyzes actual waveform samples, not speech transcripts. It is not a pretrained, general audio-language model. There are no downloaded or bundled model weights, training audio, mandatory external model APIs or automatic CapCut edits. Locally trained weights are produced only when the user explicitly runs training. v0.5 capabilities remain available; this release adds scoped MCP transport, explicit raw waveform excerpts, project preflight, and a real-audio training/evaluation workflow.
 
 **Current development phase: code only. Training is prohibited until separately authorized.** Training examples later in this historical document are not instructions to execute. Do not run training, fitting, optimizer steps, calibration or unrestricted test discovery. `verify_no_training.py --base-only` runs the platform-independent non-training allowlist; the full allowlist additionally requires optional PyTorch. See `PROGRESS.md`, `docs/ENGINEERING_V28.md` and `docs/MASTER_ROADMAP.md`.
 
-## v0.30 current implementation
+## v0.31 current implementation
 
-The cumulative source is v0.30. The boundary-aware spectral detector accepts a contiguous, same-stream `PCMChunk` as post-roll and uses those observed samples to avoid censoring candidates merely because the requested analysis chunk ends nearby. Post-roll is optional and is never synthesized or inferred from caller-provided duration claims.
+The cumulative source is v0.31. `Graph.report()` accounts NumPy backing arrays retained by executed stage outputs, traversing mappings, sequences and dataclasses and deduplicating shared storage. Per-stage bytes, total unique bytes and opaque value types are reported.
 
-The transform cache requires immutable byte-backed input and counts retained source buffers as well as immutable transform copies against its byte budget. Chunked spectral analysis aligns STFT frame times to global sample multiples. These improvements do **not** establish seam-equivalent event detection: novelty normalization remains buffer-local and there is no stream-level owner/merge stage. The 20-second cap is unchanged.
+This is diagnostic only—not a memory cap or peak working-set measurement. Native library scratch space, temporary arrays and opaque internal buffers are not included. The transform cache separately enforces a retained input/output budget. The boundary-aware spectral detector accepts contiguous post-roll, but detector normalization remains buffer-local and seam-equivalent processing is not implemented. The 20-second cap is unchanged.
 
 `iter_decode_media(path, max_seconds=20, chunk_frames=8192)` yields `PCMChunk` records. The legacy `decode_media` adapter still returns a complete array, and high-level analysis remains duration-limited until downstream analysis, evidence and reporting can consume chunks end-to-end. Chunk coverage means the decoder produced those samples; source presentation timestamps, codec priming, internal timestamp gaps and AV synchronization remain unknown. No gap-free media claim follows from sequential decoded sample indexes.
 
