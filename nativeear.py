@@ -50,13 +50,18 @@ def analyze(x,sr):
     # 5 ms RMS envelopes for temporal precision; candidates are not semantic labels.
     hop=max(1,int(sr*.005)); n=len(x)//hop
     env=np.sqrt(np.mean(x[:n*hop].reshape(n,hop,-1)**2,axis=(1,2))) if n else np.array([])
-    novelty=np.maximum(0,np.diff(np.r_[0,env])); events=[]
+    novelty=np.maximum(0,np.diff(env)); events=[]
     if peak>1e-5 and len(novelty):
-        floor=max(.002,float(np.median(novelty)+5*np.median(np.abs(novelty-np.median(novelty)))),float(novelty.max())*.12)
-        # pad to include time-zero candidate
-        peaks,_=signal.find_peaks(np.r_[0,novelty,0],height=floor,distance=max(1,int(.035*sr/hop)))
-        for i in peaks-1:
-            if 0<i<len(novelty):events.append({'time_s':round(float(i*hop/sr),6),'attack_strength':float(novelty[i]),'label':'unknown','evidence':'rms_attack'})
+        median=float(np.median(novelty))
+        floor=max(.002,median+5*np.median(np.abs(novelty-median)))
+        peaks,_=signal.find_peaks(novelty,prominence=floor,distance=max(1,int(.035*sr/hop)))
+        window=max(1,round(.1*sr/hop))
+        cumulative=np.r_[0,np.cumsum(env)]
+        ends=np.arange(len(novelty))+1
+        starts=np.maximum(0,ends-window)
+        local_level=(cumulative[ends]-cumulative[starts])/(ends-starts)
+        for i in peaks[novelty[peaks]>=np.maximum(floor,.1*local_level[peaks])]:
+            events.append({'time_s':round(float((i+1)*hop/sr),6),'attack_strength':float(novelty[i]),'label':'unknown','evidence':'rms_attack'})
     return {'status':'silence' if peak<1e-5 else 'measured','duration_s':len(x)/sr,'sample_rate':sr,'channels':x.shape[1],'peak_dbfs':db(peak),'rms_dbfs':db(np.sqrt(np.mean(x*x))),'bass_fraction':bass,'left_minus_right_db':db(rms[0])-db(rms[1]) if len(rms)==2 else None,'stereo_correlation':float(np.corrcoef(x.T)[0,1]) if len(rms)==2 and np.all(np.std(x,axis=0)>1e-9) else None,'near_full_scale_fraction':float(np.mean(np.abs(x)>=.999)),'events':events,'event_boundary_status':'left_context_unobserved','event_boundary_uncertain':True,'semantic_status':'unknown_without_reference_or_trained_model'}
 
 

@@ -1,4 +1,15 @@
-# NativeEar v0.22 progress
+# NativeEar v0.23 progress
+
+## v0.23 verified batch
+
+- Fixed RMS onset threshold contamination: novelty no longer prepends a synthetic zero; candidates use a median/MAD noise floor and a trailing 100 ms local RMS-level criterion.
+- A controlled 2-second fixture with a 0.9-amplitude pulse at 0.2 s and a 0.025-amplitude pulse at 0.8 s now reports both. A steady 440 Hz tone remains event-free; these synthetic checks are not general accuracy evidence.
+- Hardened `PCMChunk.samples` by constructing views over immutable `bytes`. A caller cannot turn the NumPy writeable flag back on, and later mutation of the input array does not alter the chunk.
+- Reviewed upstream librosa onset code at a pinned source revision; no source code or runtime dependency was added. Research and licensing notes are in `UPSTREAM_SOURCES.md`.
+- Focused safety/PCM/packet/bridge tests: 25 run, 24 passed, 1 FFmpeg-dependent skip. Cumulative base-only suite: 141 passed, 2 FFmpeg-dependent skips.
+- Linux synthetic silence benchmark of `nativeear.analyze` (7 runs): 1 s p50/p95 6.43/7.17 ms; 10 s 43.39/47.04 ms; 20 s 91.91/127.83 ms. Python-traced allocation medians were 1.44/12.21/24.43 MiB respectively. This is not process RSS or end-to-end media performance and does not represent the Windows target.
+- PCM chunk construction (8,192-frame stereo float32; 2,000 iterations × 7): v0.22 p50/p95 23.28/26.30 μs versus byte-backed p50/p95 27.56/28.56 μs; traced peak 64.5/64.6 KiB. This small cost is accepted for an enforceable immutability invariant; not a full pipeline benchmark.
+- No model weights, checkpoints, data, optimizer updates or learned parameters were added.
 
 ## R0 status
 
@@ -37,8 +48,8 @@ R1 foundation: **partial; end-to-end chunk analysis remains open**.
 - Training/optimizer updates: none performed.
 - 48 kHz 1-second `features` development-container microbenchmark: 2.651 ms p50, 2.809 ms p95 over 100 warm runs. This is not a Windows end-to-end result.
 - Source release SHA-256 values are recorded in `RELEASE_SHA256.txt`.
-- Latest focused R0/R1 safety, packet-PTS and bridge suite: 24 tests run, 23 passed and 1 FFmpeg-dependent skip.
-- Latest cumulative base-only suite: 140 tests passed, 2 FFmpeg-dependent skips.
+- Latest focused R0/R1 safety, packet-PTS and bridge suite at v0.22: 24 tests run, 23 passed and 1 FFmpeg-dependent skip.
+- Latest cumulative base-only suite at v0.22: 140 tests passed, 2 FFmpeg-dependent skips.
 - WAV iterator output matched the old `read_wav` array exactly for a float32 fixture. Synthetic stream checks cover partial reads, exact cap, over-cap termination, malformed frames, immutable chunks, probe timeout and output limits.
 - Synthetic onset fixtures cover steady boundary tones, actual contiguous pre-roll, censored edge events, and rejection of caller-asserted boundary metadata.
 - A high-band preservation fixture confirms that native-rate content outside the modeled source output remains an unassigned residual and reconstructs additively; this synthetic check does not establish semantic separation quality.

@@ -5,6 +5,8 @@
 - Keep media processing bounded. Do not remove legacy duration limits until every consumer supports chunking, cancellation, explicit coverage and bounded memory.
 - Distinguish decoded-sample coverage from media presentation timestamps and continuity. Unknown coverage is not silence; matching durations do not prove synchronization.
 - Boundary-aware onset context must be actual contiguous same-stream PCM chunks; caller-asserted padding, pre-roll duration or boundary labels are not evidence. Events whose support crosses a clip edge remain censored candidates.
+- `PCMChunk.samples` must be immutable at the backing-buffer level, not only have NumPy's writeable flag cleared.
+- Onset thresholds must not let a loud event erase weak following events or let startup padding create a time-zero onset; test both against steady-tone and quiet-after-loud fixtures.
 - Keep additive separation residual separate from source candidates; reconstruction quality does not prove semantic isolation.
 - Treat deterministic DSP outputs as measurements/candidates and untrained neural outputs as untrained. Do not claim semantic accuracy, calibrated confidence, source counts or perceptual compliance without suitable validation.
 - Preserve existing user projects. CapCut tests use new disposable projects and never alter originals.

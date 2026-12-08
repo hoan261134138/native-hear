@@ -123,6 +123,16 @@ class R0Safety(unittest.TestCase):
         self.assertEqual(result["event_boundary_status"], "left_context_unobserved")
         self.assertTrue(result["event_boundary_uncertain"])
 
+    def test_rms_detector_retains_quiet_event_after_loud_event(self):
+        sr = 16000
+        x = np.zeros(2 * sr)
+        x[int(.2 * sr):int(.3 * sr)] = .9
+        x[int(.8 * sr):int(.9 * sr)] = .025
+        result = analyze(x, sr)
+        times = [event["time_s"] for event in result["events"]]
+        self.assertTrue(any(abs(t - .2) <= .005 for t in times), times)
+        self.assertTrue(any(abs(t - .8) <= .005 for t in times), times)
+
     def test_true_interior_onset_is_retained(self):
         sr = 16000
         x = np.zeros(sr)
@@ -157,6 +167,12 @@ class R0Safety(unittest.TestCase):
         self.assertEqual(chunks[-1].relative_time(15).numerator, 1)
         self.assertEqual(chunks[-1].relative_time(15).denominator, 3200)
         self.assertFalse(chunks[0].samples.flags.writeable)
+        with self.assertRaises(ValueError):
+            chunks[0].samples.setflags(write=True)
+        original = np.ones((4, 1), dtype=np.float64)
+        immutable = PCMChunk(original, 48000, 0)
+        original[:] = 2
+        np.testing.assert_array_equal(immutable.samples, np.ones((4, 1)))
         np.testing.assert_array_equal(np.concatenate([c.samples for c in chunks]), np.arange(30).reshape(15, 2))
         with self.assertRaises(ValueError):
             list(iter_float32_pcm(io.BytesIO(payload + np.zeros(8, dtype=np.uint8).tobytes()), 48000, 2, chunk_frames=4, max_frames=15))

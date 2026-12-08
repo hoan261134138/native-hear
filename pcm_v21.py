@@ -46,8 +46,8 @@ class PCMChunk:
             raise ValueError("PCM chunks must be nonempty frames-by-channels arrays")
         if value.dtype.kind not in "iuf" or not np.isfinite(value).all():
             raise ValueError("PCM samples must be finite real numeric values")
-        owned = np.array(value, copy=True, order="C")
-        owned.setflags(write=False)
+        payload = value.tobytes(order="C")
+        owned = np.frombuffer(payload, dtype=value.dtype).reshape(value.shape)
         object.__setattr__(self, "samples", owned)
         span = self.coverage
         if span is None:
