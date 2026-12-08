@@ -10,7 +10,7 @@
 - A chunk ending near an event may use only contiguous same-stream PCMChunk post-roll to observe right-side support; local thresholding is still not seam-equivalence.
 - Fixed-block stream analyzers must be independent of decoder chunk partitioning, reject discontinuities explicitly, and report only their actual internal queue memory—not temporary or process-wide memory.
 - Global-statistics stream modes must state their EOF latency and report retained feature payload separately from bounded PCM; feature state that scales with duration is not a constant-memory guarantee.
-- A centered detector may call pre-roll complete only when it covers at least half the longest analysis window; detections within any uncovered support stay censored.
+- A centered detector may call pre-roll complete only when it covers at least half the longest analysis window; chunked novelty also needs one preceding hop to compute its first owned difference. Detections within any uncovered support stay censored.
 - Chunk-based spectral frame times must map to a global sample-grid origin; local chunk origins can create split-dependent timing shifts.
 - `PCMChunk.samples` must be immutable at the backing-buffer level, not only have NumPy's writeable flag cleared.
 - Transform-cache byte budgets include retained immutable PCM backing storage plus copied outputs; this is not a DAG-wide or working-set memory cap.

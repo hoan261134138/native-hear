@@ -197,13 +197,13 @@ class ChunkedSpectralAttackAnalyzer:
             raise ValueError('sample rate must be a positive integer')
         if not isinstance(stream_id,str) or not stream_id:
             raise ValueError('known stream identity is required')
-        minimum_context=max(1,round(sample_rate*.04))
+        minimum_context=max(1,(max(16,round(sample_rate*.08))+1)//2+max(1,round(sample_rate*.005)))
         if block_samples is None:block_samples=sample_rate
-        if context_samples is None:context_samples=round(sample_rate*.1)
+        if context_samples is None:context_samples=minimum_context
         if type(block_samples) is not int or block_samples<round(sample_rate*.08):
             raise ValueError('block_samples must cover the longest spectral window')
         if type(context_samples) is not int or not minimum_context<=context_samples<=5*sample_rate:
-            raise ValueError('context_samples must cover detector support and be at most five seconds')
+            raise ValueError('context_samples must cover detector support plus one novelty hop and be at most five seconds')
         if type(whole_record_statistics) is not bool:
             raise ValueError('whole_record_statistics must be bool')
         self.sample_rate=sample_rate;self.stream_id=stream_id

@@ -1,3 +1,13 @@
+# NativeEar v0.37 progress
+
+## v0.37 verified batch
+
+- Independent edge analysis found the v0.36 minimum centered-window context (40 ms) did not preserve the first owned novelty difference at an exact block seam: the previous frame itself needed another hop of waveform support. `ChunkedSpectralAttackAnalyzer` now requires half the longest window plus one hop and defaults to that minimum (45 ms at common rates), while explicit shorter context is rejected.
+- A 60-case sweep across 8–96 kHz, 80 ms–1.27 s clips, arbitrary decoder partitions and non-hop-aligned origins again matched direct whole-record statistics within 1e-12; maximum novelty difference was 5.11e-15. The default-context regression compares direct reports at several rates.
+- Seven runs per context on a 2-second 16 kHz mono WAV, 257-frame decoder reads, 0.5-second blocks and global statistics: reducing context from 100 ms to 45 ms changed p50/p95 from 39.801/45.140 ms to 35.430/37.718 ms, median Python-traced peak from 4,666,889 to 3,943,523 bytes, peak queued PCM from 90,664 to 77,456 bytes, and final PCM from 12,800 to 5,760 bytes. The 9,624-byte feature payload was unchanged. These are Linux/traced measurements, not process RSS or target-Windows results.
+- Focused safety suite: 30 passed. Cumulative base-only suite: 158 passed, 0 skipped. Full explicit allowlist: 194 tests, 10 import errors because optional Torch is unavailable, 184 remaining passed, 0 skipped. No training or model/data downloads.
+- This is a support/efficiency correction, not real-audio quality validation. Fixed-block output remains seam-local; global mode remains EOF-delayed with duration-proportional feature storage. Full integrated review and its 20-second limit are unchanged.
+
 # NativeEar v0.36 progress
 
 ## v0.36 verified batch

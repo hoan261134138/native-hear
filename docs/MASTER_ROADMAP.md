@@ -137,3 +137,7 @@ Per-window STFT startup padding was contaminating the maximum used to normalize 
 ## v0.36 — opt-in global whole-record statistics
 
 The attack iterator preserves incremental fixed-block reports by default and adds `whole_record_statistics=True` for a single globally normalized report at EOF. This mode retains three low-rate novelty tracks, not the full waveform; feature state is duration-proportional, while PCM remains bounded to context. Stream-relative frame ownership is checked and direct-detector numerical parity passed a 60-case synthetic rate/duration/chunk/origin sweep at 1e-12 tolerance. This is DSP regression evidence, not semantic or broad real-audio validation. The default fixed-block mode remains non-equivalent across block seams, and downstream full review remains array-based with the 20-second cap. See `ENGINEERING_V36.md`.
+
+## v0.37 — retain the preceding novelty frame with minimum context
+
+The v0.36 40 ms half-window context omitted 5 ms of support needed to calculate the first core frame's backward novelty difference. The analyzer now defaults to half the longest window plus one hop and rejects shorter explicit contexts. Across the 60-case synthetic sweep, the minimum-safe default preserved direct-detector numerical parity. A controlled Linux A/B showed lower decode-to-report latency, traced allocation and queued PCM versus 100 ms context; these remain host/synthetic measurements, not Windows target or semantic-quality results. See `ENGINEERING_V37.md`.

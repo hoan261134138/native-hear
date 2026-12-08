@@ -166,6 +166,13 @@ class R0Safety(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"finished"):
             analyzer.feed(PCMChunk(np.zeros((100,1)),sr,100,stream_id="strict-stream"))
 
+    def test_chunked_context_includes_previous_novelty_frame_support(self):
+        sr=16000
+        with self.assertRaisesRegex(ValueError,"one novelty hop"):
+            ChunkedSpectralAttackAnalyzer(
+                sr,"short-novelty-context",block_samples=sr//2,context_samples=round(sr*.04)
+            )
+
     def test_chunked_analyzer_reports_bounded_internal_pcm(self):
         sr=16000;block=sr//2;context=sr//10;size=257
         analyzer=ChunkedSpectralAttackAnalyzer(sr,"bounded-stream",block_samples=block,context_samples=context)
@@ -225,7 +232,7 @@ class R0Safety(unittest.TestCase):
                 index=round(onset*sr);x[index:]+=amplitude*np.sin(2*np.pi*frequency*t[:count-index])
             expected=spectral_attacks_v21(x,sr)
             analyzer=ChunkedSpectralAttackAnalyzer(
-                sr,"global-grid",block_samples=round(sr*.4),context_samples=round(sr*.1),
+                sr,"global-grid",block_samples=round(sr*.4),
                 whole_record_statistics=True,
             )
             origin=round(sr*.013)
