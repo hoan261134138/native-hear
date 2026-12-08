@@ -137,6 +137,8 @@ class R0Safety(unittest.TestCase):
             for a,b in zip(left,variant):
                 self.assertEqual((a["stream_block_start_sample"],a["stream_block_end_sample"]),
                                  (b["stream_block_start_sample"],b["stream_block_end_sample"]))
+                self.assertEqual(a["stream_analysis_mode"],"fixed_block_partition_invariant")
+                self.assertFalse(a["whole_record_parity_verified"])
                 self.assertEqual(a["candidates_s"],b["candidates_s"])
                 self.assertEqual(a["boundary_candidates"],b["boundary_candidates"])
                 np.testing.assert_array_equal(a["times_s"],b["times_s"])

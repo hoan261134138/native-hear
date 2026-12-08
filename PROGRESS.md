@@ -1,3 +1,12 @@
+# NativeEar v0.34 progress
+
+## v0.34 verified batch
+
+- Streaming attack reports now identify `stream_analysis_mode=fixed_block_partition_invariant` and explicitly set `whole_record_parity_verified=false`; warning text carries the same limitation.
+- Synthetic quality probe found a concrete sensitivity regression: whole-record analysis found attacks at 0.36, 0.92 and 1.44 s after a loud first event; 0.5 s blocks with 100 ms context reported only 0.36 s. 1.5 s blocks or 0.5 s blocks with 750 ms context found all three, increasing latency/retained PCM.
+- This confirms chunk-partition invariance alone does not establish quality preservation. Keep streaming output experimental and do not migrate integrated review or increase limits until a validated stable-threshold method is established.
+- Focused metadata/partition-invariance test: passed. Cumulative base-only suite: 154 passed, 0 skipped. Full explicit allowlist: 190 tests, 10 import errors because Torch is unavailable, 180 remaining passed, 0 skipped.
+
 # NativeEar v0.33 progress
 
 ## v0.33 verified batch
@@ -5,6 +14,7 @@
 - Added `iter_spectral_attack_reports`, connecting the existing bounded native decoder iterator directly to `ChunkedSpectralAttackAnalyzer`; reports are yielded as blocks complete and the trailing block is flushed at EOF.
 - Default duration limit is unchanged at 20 seconds; callers may explicitly use the decoder's existing 60-second ceiling for this attack-only iterator. The integrated multi-analysis `review()` path still decodes/join arrays and retains its 20-second limit.
 - Decoder read sizes 257 and 4096 frames produce exact matching per-block candidate, boundary, frame-time and novelty outputs in a WAV regression.
+- Whole-record comparison reveals block/context-dependent sensitivity; see v0.34 rather than treating decoder partition parity as detector-quality parity.
 - Focused decoder integration test: passed. Cumulative base-only suite: 154 passed, 0 skipped. Full explicit allowlist: 190 tests, 10 import errors because Torch is unavailable, 180 remaining passed, 0 skipped.
 - Seven Linux runs, 2-second 16 kHz mono WAV, 257-frame decoder reads, 0.5-second blocks and 100 ms context: decode-to-report p50 85.687 ms / p95 102.306 ms; median Python-traced peak 4,668,421 bytes. Not process RSS or Windows-target performance.
 

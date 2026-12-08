@@ -125,3 +125,7 @@ Added opt-in `ChunkedSpectralAttackAnalyzer`, which normalizes arbitrary decoder
 ## v0.33 — decoder-to-streaming-attack integration
 
 `iter_spectral_attack_reports` now feeds `iter_decode_media` directly into the fixed-block analyzer and yields reports incrementally. Its default remains 20 seconds; the decoder-supported explicit maximum is 60 seconds for this attack-only API. The full integrated review still joins arrays and remains capped at 20 seconds. Read-size split parity is tested; whole-record parity and migration of all analysis stages remain open. See `ENGINEERING_V33.md`.
+
+## v0.34 — expose fixed-block quality uncertainty
+
+Streaming reports now machine-mark whole-record parity as unverified. A synthetic comparison confirmed sensitivity changes: whole-record analysis found three attacks in a loud-then-quiet fixture, while 0.5 s blocks with 100 ms context found only one; longer block/context recovered all fixture events with higher latency/memory. Do not migrate the main review or treat chunk invariance as quality parity until a stable online threshold method is validated. See `ENGINEERING_V34.md`.

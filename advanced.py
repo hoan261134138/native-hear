@@ -222,6 +222,9 @@ class ChunkedSpectralAttackAnalyzer:
         report['stream_block_start_sample']=start
         report['stream_block_end_sample']=end_sample
         report['stream_blocks_partition_independent']=True
+        report['stream_analysis_mode']='fixed_block_partition_invariant'
+        report['whole_record_parity_verified']=False
+        report['warning']+=' Fixed-block results are invariant to decoder chunk splits only; whole-record parity is not verified.'
         self._next_sample=end_sample
         self._prune()
         return report

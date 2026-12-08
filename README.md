@@ -1,19 +1,12 @@
-# NativeEar v0.33 — decoded streaming attack reports
+# NativeEar v0.34 — explicit streaming quality limits
 
 The complete cumulative **source-only** acoustic analyzer and trainable local model. NativeEar analyzes actual waveform samples, not speech transcripts. It is not a pretrained, general audio-language model. There are no downloaded or bundled model weights, training audio, mandatory external model APIs or automatic CapCut edits. Locally trained weights are produced only when the user explicitly runs training. v0.5 capabilities remain available; this release adds scoped MCP transport, explicit raw waveform excerpts, project preflight, and a real-audio training/evaluation workflow.
 
 **Current development phase: code only. Training is prohibited until separately authorized.** Training examples later in this historical document are not instructions to execute. Do not run training, fitting, optimizer steps, calibration or unrestricted test discovery. `verify_no_training.py --base-only` runs the platform-independent non-training allowlist; the full allowlist additionally requires optional PyTorch. See `PROGRESS.md`, `docs/ENGINEERING_V28.md` and `docs/MASTER_ROADMAP.md`.
 
-## v0.33 current implementation
+## v0.34 current implementation
 
-The cumulative source is v0.33. `iter_spectral_attack_reports(path, ...)` connects bounded local media decoding to the fixed-block `ChunkedSpectralAttackAnalyzer`. It yields per-block reports before EOF and flushes the trailing block when decoding completes. Example:
-
-```python
-from nativeear_v5 import iter_spectral_attack_reports
-
-for report in iter_spectral_attack_reports("clip.wav", max_seconds=60):
-    print(report["stream_block_start_sample"], report["candidates_s"])
-```
+The cumulative source is v0.34. `iter_spectral_attack_reports(path, ...)` connects bounded local media decoding to the fixed-block `ChunkedSpectralAttackAnalyzer`. Reports explicitly mark decoder-partition invariance and state that whole-record parity is unverified. A synthetic probe found that 0.5-second blocks with 100 ms context missed two of three whole-record attack candidates after a loud onset; larger blocks/context restored those fixture events at increased latency and memory. Treat this API as experimental and do not use it as a quality-preserving replacement for full review.
 
 Default limit remains 20 seconds; the decoder's explicit maximum is 60 seconds. This API analyzes attack candidates only. The full integrated review remains array-based and capped at 20 seconds. Fixed-block results are invariant to decoder read size, not equal to whole-recording detector output; normalization remains local to each fixed block. Graph array reporting remains diagnostic—not a process memory cap.
 
