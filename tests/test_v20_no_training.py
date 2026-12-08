@@ -1,7 +1,7 @@
 import json,shutil,subprocess,tempfile,unittest
 from pathlib import Path
 from deployment import Scope
-from render_coverage_v20 import assess_extent,inspect_render
+from render_coverage_v20 import assess_extent,assess_packet_pts,inspect_render
 from mcp_local import Server
 
 class RenderCoverage(unittest.TestCase):
@@ -19,6 +19,18 @@ class RenderCoverage(unittest.TestCase):
     def test_invalid(self):
         for vals in [(0,2,0,float('nan'),2),(0,0,0,2,2),(0,2,0,2,2,.2)]:
             with self.assertRaises(ValueError):assess_extent(*vals)
+    def test_packet_timestamp_continuity(self):
+        good=assess_packet_pts([(0,.5),(.5,.5),(1.,.5),(1.5,.5)],0,2)
+        self.assertEqual(good['status'],'continuous_packet_timestamps')
+        self.assertFalse(good['gap_free_verified'])
+        gap=assess_packet_pts([(0,.5),(.55,.5),(1.05,.5),(1.55,.45)],0,2)
+        self.assertEqual(gap['status'],'discontinuous_packet_timestamps')
+        self.assertGreater(gap['gaps'][0]['duration_s'],0)
+        overlap=assess_packet_pts([(0,.6),(.5,.5),(1.,.5),(1.5,.5)],0,2)
+        self.assertEqual(overlap['status'],'discontinuous_packet_timestamps')
+        self.assertTrue(overlap['overlaps'])
+        self.assertEqual(assess_packet_pts([],0,2)['status'],'unknown')
+        self.assertEqual(assess_packet_pts([('N/A',.5)],0,2)['status'],'unknown')
     @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'),'ffmpeg required')
     def test_real_render_and_mcp(self):
         with tempfile.TemporaryDirectory() as d:

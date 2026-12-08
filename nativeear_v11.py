@@ -40,6 +40,26 @@ def shared_hpss(x,sr):
     _,v=signal.istft(z*mask[None],fs=sr,nperseg=n,noverlap=n-hop,time_axis=-1,freq_axis=-2)
     harmonic=v[:,:len(a)].T;return np.stack([harmonic,a-harmonic])
 
+def preserve_unassigned_residual(source_stems,mixture,tolerance=1e-12):
+    """Keep model/reconstruction remainder separate from source hypotheses."""
+    stems=np.asarray(source_stems,dtype=np.float64)
+    original=np.asarray(mixture,dtype=np.float64)
+    if stems.ndim!=3 or not len(stems) or original.ndim!=2 or stems.shape[1:]!=original.shape:
+        raise ValueError('source stems and mixture must share samples and channels')
+    if not np.isfinite(stems).all() or not np.isfinite(original).all():
+        raise ValueError('separation samples must be finite')
+    if type(tolerance) not in (int,float) or not np.isfinite(tolerance) or tolerance<0:
+        raise ValueError('residual tolerance must be finite and nonnegative')
+    residual=original-stems.sum(0)
+    labels=[f'unlabeled_source_{i+1}' for i in range(len(stems))]
+    if np.max(np.abs(residual))>tolerance:
+        stems=np.concatenate((stems,residual[None,...]),axis=0)
+        labels.append('unassigned_native_residual')
+        method='caller_supplied_local_neural_masks_with_unassigned_native_residual'
+    else:
+        method='caller_supplied_local_neural_masks'
+    return stems,labels,method
+
 def separate_array(x,sr,model=None):
     a=audio(x,sr)
     if len(a)>20*sr:raise ValueError('maximum separation duration 20 seconds')
@@ -50,32 +70,43 @@ def separate_array(x,sr,model=None):
     with torch.inference_mode():s=shared_masks(torch.tensor(y.T,dtype=torch.float32),model).numpy().transpose(0,2,1)
     if sr!=16000:s=signal.resample_poly(s,sr//g,16000//g,axis=1)
     if s.shape[1]<len(a):s=np.pad(s,((0,0),(0,len(a)-s.shape[1]),(0,0)))
-    s=s[:,:len(a)].astype(float)
-    residual=a-s.sum(0)
-    if np.max(np.abs(residual))>1e-12:
-        # Never redistribute native-rate residual or model-bandwidth leakage
-        # across learned source candidates.  It is not evidence of a source.
-        s=np.concatenate((s,residual[None,...]),axis=0)
-        labels=[f'unlabeled_source_{i+1}' for i in range(len(s)-1)]
-        labels.append('unassigned_native_residual')
-        method='caller_supplied_local_neural_masks_with_unassigned_native_residual'
-    else:
-        labels=[f'unlabeled_source_{i+1}' for i in range(len(s))]
-        method='caller_supplied_local_neural_masks'
+    # Keep out-of-model-band content and resampling error unassigned rather
+    # than copying it into every semantic source candidate.
+    s,labels,method=preserve_unassigned_residual(s[:,:len(a)],a)
     if not np.isfinite(s).all():raise ValueError('separation produced nonfinite samples')
     return s,labels,method
 
+def partition_source_candidates(stems,labels):
+    """Keep the additive residual measurable but outside source-candidate lists."""
+    values=np.asarray(stems)
+    if values.ndim!=3 or len(values)!=len(labels) or not np.isfinite(values).all():
+        raise ValueError('stems and labels must describe finite source-first audio')
+    if len(set(labels))!=len(labels):
+        raise ValueError('stem labels must be unique')
+    residuals=[i for i,label in enumerate(labels) if label=='unassigned_native_residual']
+    if len(residuals)>1:raise ValueError('at most one unassigned residual is supported')
+    residual=values[residuals[0]] if residuals else None
+    sources=[(label,values[i]) for i,label in enumerate(labels) if i not in residuals]
+    return sources,residual
+
 def separation_file(media,model_path=None,output_dir=None):
     x,sr=decode_media(media,max_seconds=20);m=load_separator(model_path) if model_path else None;s,labels,method=separate_array(x,sr,m)
-    report={'method':method,'duration_s':len(x)/sr,'sample_rate':sr,'channels':x.shape[1],'reconstruction_max_error':float(np.max(abs(s.sum(0)-x))),'sources':[],'semantic_training_verified':False,'warning':'Source candidates only. Reconstruction does not establish correct separation; no semantic source labels inferred.'}
-    for i,(v,label) in enumerate(zip(s,labels)):
+    candidates,residual=partition_source_candidates(s,labels)
+    report={'method':method,'duration_s':len(x)/sr,'sample_rate':sr,'channels':x.shape[1],'reconstruction_max_error':float(np.max(abs(s.sum(0)-x))),'sources':[],'unassigned_residual':None,'semantic_training_verified':False,'warning':'Source candidates only. Reconstruction does not establish correct separation; no semantic source labels inferred.'}
+    for i,(label,v) in enumerate(candidates):
         peaks=spectral_attacks(v,sr)['candidates_s'] if len(v)>=16 and np.max(abs(v))>1e-7 else []
         report['sources'].append({'index':i+1,'label':label,'rms':float(np.sqrt(np.mean(v*v))),'attack_candidates_s':peaks})
+    if residual is not None:
+        report['unassigned_residual']={'label':'unassigned_native_residual','rms':float(np.sqrt(np.mean(residual*residual))),'source_evidence':False}
     if output_dir is not None:
         # Never overwrite existing output directory or original media. Float WAV avoids silent clipping.
         dest=Path(output_dir);dest.mkdir(parents=False,exist_ok=False)
-        for row,v in zip(report['sources'],s):
+        for row,(_,v) in zip(report['sources'],candidates):
             path=dest/f"source_{row['index']:02}.wav";wavfile.write(path,sr,v.astype(np.float32));row['output_file']=str(path)
+        if residual is not None:
+            path=dest/'unassigned_residual.wav'
+            wavfile.write(path,sr,residual.astype(np.float32))
+            report['unassigned_residual']['output_file']=str(path)
         (dest/'report.json').write_text(json.dumps(report,indent=2,allow_nan=False),encoding='utf-8')
     return report
 

@@ -2,6 +2,7 @@
 import numpy as np
 from scipy import signal, ndimage, fft
 from nativeear import audio
+from pcm_v21 import PCMChunk
 
 
 def pursue(x,sr,references,rates=(.85,.9,1.,1.05,1.1,1.15),threshold=.55,max_hits=40,cache_bytes=128*1024*1024):
@@ -73,35 +74,63 @@ def spectral_attacks_v20(x,sr):
     candidates=[float(grid[i]) for i in peaks-1 if 0<=i<len(grid) and grid[i]<len(x)/sr]
     return {'detector_version':'v0.20','candidates_s':candidates,'times_s':grid,'novelty':novelty,'resolution_s':hop/sr,'warning':'Legacy centered-window candidates; boundary and physical-contact uncertainty remain unclassified.'}
 
-def spectral_attacks_v21(x,sr,pre_roll_s=0.0,boundary='unknown'):
+def spectral_attacks_v21(x,sr=None,pre_roll=None):
     """Boundary-aware v0.21 attack detector.
 
     A signal beginning at sample zero has no observed pre-roll, so it cannot
-    confirm a physical onset at the first sample.  Explicitly supplied pre-roll
-    may establish that boundary as observed context.
+    confirm a physical onset at the first sample. Pre-roll requires actual
+    decoded chunks with matching stream identity and contiguous sample indexes.
     """
+    target_chunk=x if isinstance(x,PCMChunk) else None
+    if target_chunk is not None:
+        if sr is not None and sr!=target_chunk.sample_rate:
+            raise ValueError('sample rate conflicts with PCM chunk')
+        sr=target_chunk.sample_rate
+        x=target_chunk.samples
+    if sr is None:raise ValueError('sample rate is required for raw waveform input')
     x=audio(x,sr)
-    if type(pre_roll_s) not in (int,float) or not np.isfinite(pre_roll_s) or pre_roll_s<0:
-        raise ValueError('pre_roll_s must be finite and nonnegative')
-    if boundary not in ('unknown','pre_roll','padded','trimmed'):
-        raise ValueError('invalid boundary status')
-    x=audio(x,sr); hop=max(1,round(sr*.005)); tracks=[]
+    context=np.empty((0,x.shape[1]))
+    if pre_roll is not None:
+        if not isinstance(pre_roll,PCMChunk) or target_chunk is None:
+            raise ValueError('pre-roll requires adjacent PCMChunk records from one decoded stream')
+        if pre_roll.stream_id is None or pre_roll.stream_id!=target_chunk.stream_id:
+            raise ValueError('pre-roll and analyzed PCM must share a known decoded stream identity')
+        if pre_roll.sample_rate!=sr or pre_roll.samples.shape[1]!=x.shape[1]:
+            raise ValueError('pre-roll sample rate and channels must match analyzed PCM')
+        if pre_roll.end_sample!=target_chunk.start_sample:
+            raise ValueError('pre-roll must end exactly at the analyzed chunk sample')
+        context=audio(pre_roll.samples,sr)
+        if context.shape[1]!=x.shape[1]:
+            raise ValueError('pre-roll channel count must match analyzed audio')
+        if len(context)>5*sr:
+            raise ValueError('pre-roll is limited to five seconds')
+    offset=len(context);combined=np.concatenate((context,x),axis=0) if offset else x
+    hop=max(1,round(sr*.005)); tracks=[]
     for seconds in (.012,.032,.08):
-        n=min(len(x),max(16,round(sr*seconds))); step=min(n,hop)
-        _,t,z=signal.stft(x.T,fs=sr,nperseg=n,noverlap=n-step,boundary='zeros',padded=True,axis=-1)
+        n=min(len(combined),max(16,round(sr*seconds))); step=min(n,hop)
+        _,t,z=signal.stft(combined.T,fs=sr,nperseg=n,noverlap=n-step,boundary='zeros',padded=True,axis=-1)
         m=np.sqrt(np.mean(np.abs(z)**2,axis=0)); log=np.log1p(m*1000); d=np.maximum(0,np.diff(log,axis=1,prepend=0)).mean(0); d=d/max(d.max(),1e-12); tracks.append((t,d))
     grid=tracks[0][0]; novelty=np.mean([np.interp(grid,t,d) for t,d in tracks],axis=0)
     med=np.median(novelty); threshold=max(.13,med+4*np.median(abs(novelty-med)))
     peaks,_=signal.find_peaks(np.r_[0,novelty,0],height=threshold,distance=max(1,round(.045*sr/hop)))
-    candidates=[]
+    candidates=[];boundary_candidates=[]
+    support_s=.04
     for i in peaks-1:
-        if 0<=i<len(grid) and grid[i]<len(x)/sr:
-            time_s=float(grid[i])
-            if time_s<=hop/sr and boundary=='unknown' and pre_roll_s<=0:
+        if 0<=i<len(grid):
+            time_s=float(grid[i]-offset/sr)
+            if time_s<0:
+                if offset and time_s>=-support_s:
+                    boundary_candidates.append({'side':'left','status':'boundary_censored_candidate','time_s':0.0,'timing_interval_s':[max(-support_s,time_s-support_s),min(0.0,time_s+support_s)]})
+                continue
+            if time_s>=len(x)/sr:continue
+            if time_s<=hop/sr and not offset:continue
+            if len(x)/sr-time_s<=support_s:
+                boundary_candidates.append({'side':'right','status':'boundary_censored_candidate','time_s':time_s,'timing_interval_s':[max(0.0,time_s-support_s),min(len(x)/sr,time_s+support_s)]})
                 continue
             candidates.append(time_s)
-    boundary_uncertain=boundary=='unknown' and pre_roll_s<=0
-    return {'detector_version':'v0.21','candidates_s':candidates,'times_s':grid,'novelty':novelty,'resolution_s':hop/sr,'boundary_status':boundary,'boundary_uncertain':boundary_uncertain,'warning':'Spectral attack candidates; centered windows can precede physical contact. At sample zero an onset is unknown without pre-roll.'}
+    verified_context=pre_roll is not None
+    boundary_status='contiguous_pre_roll' if verified_context else 'left_context_unobserved'
+    return {'detector_version':'v0.21','candidates_s':candidates,'boundary_candidates':boundary_candidates,'times_s':grid-offset/sr,'novelty':novelty,'resolution_s':hop/sr,'boundary_status':boundary_status,'left_boundary_uncertain':not verified_context,'right_boundary_status':'right_context_unobserved','pre_roll_samples':offset,'analysis_padding':'zero_extension_for_centered_windows','warning':'Spectral attack candidates; centered windows can precede physical contact. Pre-roll continuity is based on decoder stream identity and sample indexes; edge candidates remain censored, not confirmed physical onsets.'}
 
 
 def rhythm_grid(x,sr):

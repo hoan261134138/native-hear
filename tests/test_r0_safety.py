@@ -1,15 +1,21 @@
 import json
+import io
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
+from scipy.io import wavfile
 
 from advanced import spectral_attacks, spectral_attacks_v20, spectral_attacks_v21
-from nativeear import audio, features
-from render_coverage_v20 import assess_extent, render_edit_gate
-from deployment import Scope
+from nativeear import analyze, audio, features, read_wav
+from nativeear_v11 import partition_source_candidates, preserve_unassigned_residual
+from nativeear_v5 import _run, decode_media, iter_decode_media
+from pcm_v21 import CoverageSpan, PCMChunk, iter_float32_pcm
+from render_coverage_v20 import assess_extent
 
 
 class R0Safety(unittest.TestCase):
@@ -36,11 +42,86 @@ class R0Safety(unittest.TestCase):
         steady = 0.3 * np.sin(2 * np.pi * 440 * t)
         modern = spectral_attacks_v21(steady, sr)
         legacy = spectral_attacks_v20(steady, sr)
-        self.assertTrue(modern["boundary_uncertain"])
+        self.assertTrue(modern["left_boundary_uncertain"])
         self.assertNotIn(0.0, modern["candidates_s"])
         self.assertIn(0.0, legacy["candidates_s"])
         self.assertEqual(modern["detector_version"], "v0.21")
         self.assertEqual(spectral_attacks(steady, sr)["detector_version"], "v0.21")
+        with self.assertRaises(TypeError):
+            spectral_attacks_v21(steady, sr, pre_roll_s=.1)
+
+    def test_pre_roll_must_be_real_matching_waveform(self):
+        sr = 48000
+        t = np.arange(sr) / sr
+        steady = .3 * np.sin(2 * np.pi * 440 * t)
+        context_t = (np.arange(sr // 10) - sr // 10) / sr
+        stream_id = "fixture-stream"
+        context = PCMChunk(
+            (.3 * np.sin(2 * np.pi * 440 * context_t))[:, None], sr, 0,
+            stream_id=stream_id,
+        )
+        current = PCMChunk(steady[:, None], sr, len(context.samples), stream_id=stream_id)
+        r = spectral_attacks_v21(current, pre_roll=context)
+        self.assertEqual(r["boundary_status"], "contiguous_pre_roll")
+        self.assertFalse(any(abs(t) < .04 for t in r["candidates_s"]))
+        self.assertEqual(r["pre_roll_samples"], len(context.samples))
+        with self.assertRaises(ValueError):
+            spectral_attacks_v21(
+                current,
+                pre_roll=PCMChunk(np.zeros((100, 2)), sr, len(current.samples)-100, stream_id=stream_id),
+            )
+        with self.assertRaises(ValueError):
+            spectral_attacks_v21(
+                PCMChunk(steady[:, None], sr, 6*sr, stream_id=stream_id),
+                pre_roll=PCMChunk(np.zeros((6*sr, 1)), sr, 0, stream_id=stream_id),
+            )
+        with self.assertRaises(ValueError):
+            spectral_attacks_v21(
+                current,
+                pre_roll=PCMChunk(context.samples, sr, 0, stream_id="different-stream"),
+            )
+
+    def test_onset_near_clip_edge_is_censored_not_confirmed(self):
+        sr = 48000
+        context = PCMChunk(np.zeros((sr//10, 1)), sr, 0, stream_id="same-source")
+        tone = .3*np.sin(2*np.pi*440*np.arange(sr)/sr)
+        current = PCMChunk(tone[:, None], sr, context.end_sample, stream_id="same-source")
+        report = spectral_attacks_v21(current, pre_roll=context)
+        self.assertTrue(any(row["side"] == "left" and row["status"] == "boundary_censored_candidate"
+                            for row in report["boundary_candidates"]))
+
+    def test_unassigned_residual_is_not_a_source_candidate(self):
+        stems = np.stack((np.full((8, 1), .4), np.full((8, 1), .1)))
+        sources, residual = partition_source_candidates(
+            stems, ["unlabeled_source_1", "unassigned_native_residual"]
+        )
+        self.assertEqual([label for label, _ in sources], ["unlabeled_source_1"])
+        np.testing.assert_array_equal(residual, stems[1])
+        with self.assertRaises(ValueError):
+            partition_source_candidates(stems, ["duplicate", "duplicate"])
+
+    def test_native_high_band_remains_unassigned_and_reconstructs(self):
+        sr = 48000
+        t = np.arange(sr // 10) / sr
+        high_band = (.2 * np.sin(2 * np.pi * 12000 * t))[:, None]
+        low_band_source = (.1 * np.sin(2 * np.pi * 440 * t))[:, None]
+        mixture = high_band + low_band_source
+        model_band_output = low_band_source[None, ...]
+        stems, labels, _ = preserve_unassigned_residual(model_band_output, mixture)
+        self.assertEqual(labels, ["unlabeled_source_1", "unassigned_native_residual"])
+        np.testing.assert_allclose(stems.sum(0), mixture, rtol=0, atol=1e-14)
+        np.testing.assert_allclose(stems[-1], high_band, rtol=0, atol=1e-14)
+        candidates, residual = partition_source_candidates(stems, labels)
+        self.assertEqual(len(candidates), 1)
+        self.assertIsNotNone(residual)
+
+    def test_rms_attack_detector_does_not_invent_zero_onset(self):
+        sr = 16000
+        x = .3 * np.sin(2 * np.pi * 440 * np.arange(sr) / sr)
+        result = analyze(x, sr)
+        self.assertEqual(result["events"], [])
+        self.assertEqual(result["event_boundary_status"], "left_context_unobserved")
+        self.assertTrue(result["event_boundary_uncertain"])
 
     def test_true_interior_onset_is_retained(self):
         sr = 16000
@@ -64,6 +145,99 @@ class R0Safety(unittest.TestCase):
         )
         self.assertNotEqual(p.returncode, 0)
         self.assertIn("--root", p.stderr)
+
+    def test_bounded_pcm_reader_handles_short_reads_and_exact_rational_time(self):
+        class ShortReader(io.BytesIO):
+            def read(self, size=-1):
+                return super().read(min(size, 3))
+
+        payload = np.arange(30, dtype="<f4").reshape(15, 2).tobytes()
+        chunks = list(iter_float32_pcm(ShortReader(payload), 48000, 2, chunk_frames=4, max_frames=15))
+        self.assertEqual([c.start_sample for c in chunks], [0, 4, 8, 12])
+        self.assertEqual(chunks[-1].relative_time(15).numerator, 1)
+        self.assertEqual(chunks[-1].relative_time(15).denominator, 3200)
+        self.assertFalse(chunks[0].samples.flags.writeable)
+        np.testing.assert_array_equal(np.concatenate([c.samples for c in chunks]), np.arange(30).reshape(15, 2))
+        with self.assertRaises(ValueError):
+            list(iter_float32_pcm(io.BytesIO(payload + np.zeros(8, dtype=np.uint8).tobytes()), 48000, 2, chunk_frames=4, max_frames=15))
+        with self.assertRaises(ValueError):
+            list(iter_float32_pcm(io.BytesIO(b"\x00"), 48000, 2, max_frames=5))
+
+    def test_pcm_coverage_is_half_open_and_matches_chunk(self):
+        span = CoverageSpan(8, 12, status="observed")
+        chunk = PCMChunk(np.zeros((4, 1)), 48000, 8, span)
+        self.assertEqual((chunk.start_sample, chunk.end_sample), (8, 12))
+        with self.assertRaises(ValueError):
+            CoverageSpan(8, 8)
+        with self.assertRaises(ValueError):
+            PCMChunk(np.zeros((4, 1)), 48000, 8, CoverageSpan(7, 11))
+        with self.assertRaises(ValueError):
+            PCMChunk(np.zeros((4, 1)), 48000, 8, CoverageSpan(8, 12, status="gap"))
+
+    def test_wav_chunk_iterator_preserves_legacy_samples_and_refuses_over_limit(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "fixture.wav"
+            source = np.linspace(-.9, .9, 20003, dtype=np.float32)
+            wavfile.write(path, 48000, source)
+            legacy, sr = read_wav(path)
+            decoded, decoded_sr = decode_media(path)
+            chunks = list(iter_decode_media(path, chunk_frames=997))
+            self.assertEqual((sr, decoded_sr), (48000, 48000))
+            np.testing.assert_array_equal(decoded, legacy)
+            np.testing.assert_array_equal(decoded, np.concatenate([c.samples for c in chunks]))
+            self.assertTrue(all(not c.samples.flags.writeable for c in chunks))
+            self.assertEqual(chunks[-1].end_sample, len(source))
+            with self.assertRaises(ValueError):
+                decode_media(path, max_seconds=.4)
+
+    def test_ffmpeg_decode_reads_bounded_chunks_and_cleans_up_on_limit(self):
+        class FakeProcess:
+            def __init__(self, payload):
+                self.stdout = io.BytesIO(payload)
+                self.returncode = None
+                self.killed = False
+
+            def wait(self, timeout=None):
+                self.returncode = 0 if not self.killed else -9
+                return self.returncode
+
+            def poll(self):
+                return self.returncode
+
+            def kill(self):
+                self.killed = True
+                self.returncode = -9
+
+            def terminate(self):
+                self.kill()
+
+        payload = np.arange(8, dtype="<f4").tobytes()
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "fixture.flac"
+            path.write_bytes(b"fixture")
+            process = FakeProcess(payload)
+            with patch("nativeear_v5.shutil.which", return_value="/fake/ffmpeg"), \
+                 patch("nativeear_v5._run", return_value=b'{"streams":[{"sample_rate":"8000","channels":1}]}'), \
+                 patch("nativeear_v5.subprocess.Popen", return_value=process):
+                chunks = list(iter_decode_media(path, max_seconds=.001, chunk_frames=3))
+            self.assertEqual([len(c.samples) for c in chunks], [3, 3, 2])
+            self.assertEqual(np.concatenate([c.samples for c in chunks]).ravel().tolist(), list(map(float, range(8))))
+            self.assertFalse(process.killed)
+
+            process = FakeProcess(np.arange(9, dtype="<f4").tobytes())
+            with patch("nativeear_v5.shutil.which", return_value="/fake/ffmpeg"), \
+                 patch("nativeear_v5._run", return_value=b'{"streams":[{"sample_rate":"8000","channels":1}]}'), \
+                 patch("nativeear_v5.subprocess.Popen", return_value=process):
+                with self.assertRaisesRegex(ValueError, "exceeds configured frame limit"):
+                    list(iter_decode_media(path, max_seconds=.001, chunk_frames=3))
+            self.assertTrue(process.killed)
+
+    def test_subprocess_capture_has_timeout_and_output_bound(self):
+        self.assertEqual(_run([sys.executable, "-c", "print('ok')"]).strip(), b"ok")
+        with self.assertRaisesRegex(ValueError, "timed out"):
+            _run([sys.executable, "-c", "import time; time.sleep(2)"], timeout=.05)
+        with self.assertRaisesRegex(ValueError, "exceeds 1 MiB"):
+            _run([sys.executable, "-c", "import sys; sys.stdout.write('x' * 1100000)"])
 
 
 if __name__ == "__main__":

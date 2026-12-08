@@ -8,7 +8,11 @@
 | R0-04 | Neural stems receive native residual | Separation integrity | Append residual as explicit unassigned stem | R0 | done |
 | R0-05 | Plan did not consume render coverage | Editor safety | Render-specific gate blocks missing/inconsistent coverage | R0 | done |
 | R0-06 | Legacy MCP bridge could use raw paths | Scope security | Require `--root` and resolve paths through `Scope` | R0 | done |
-| R1-01 | 20-second decode/review ceiling | Long-media support | Chunked immutable PCM, PTS, coverage and rational sample mapping | R1 | open |
+| R0-07 | `spectral_attacks_v21` accepted caller-asserted boundary metadata; centered windows can straddle clips | Timing/evidence integrity | Require contiguous same-stream PCM pre-roll for context; return edge-censored intervals instead of confirmed events | R0 | done |
+| R0-08 | Integrated/polyphony reports included additive neural residual as a source stem | Evidence integrity | Report residual separately and exclude it from source-candidate and stem-event lists | R0 | done |
+| R1-01 | 20-second decode/review ceiling; FFmpeg output was buffered wholesale | Long-media support and resource safety | Immutable chunk iterator, rational sample indexing, half-open decoded coverage, incremental bounded decoder; then migrate downstream stages before raising cap | R1 | in_progress |
+| R1-02 | Decoder samples carry no original packet PTS; extents do not expose internal gaps | AV timing and missing-audio correctness | Bounded packet timestamp inspection with explicit gaps/unknown and codec-delay semantics | R1/R6 | open |
+| R1-03 | `decode_media` compatibility adapter still joins the whole clip and downstream review expects arrays | Long-media support | Migrate event/representation stages to chunk-aware operation with global grid, bounded memory and seam-equivalence tests | R1/R2 | open |
 | R2-01 | Empty geometric filter bands and 16 kHz assumptions | Spectral accuracy/performance | Versioned native/full-band frame bank and exact filterbank | R2 | open |
 | R2-02 | Graph cache budget excludes graph-retained arrays | Resource correctness | DAG-wide owned-buffer/working-set accounting | R2 | open |
 | R3-01 | Dense anchor and reference boundary behavior | Timing correctness | Uncertainty-aware fitting and boundary-aware pursuit | R3 | open |

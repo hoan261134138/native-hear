@@ -4,14 +4,20 @@ No downloaded weights, no automatic recording or editing, no network inference.
 from __future__ import annotations
 import argparse, json, math, subprocess, sys, time, shutil
 from pathlib import Path
+from threading import Event, Thread, Timer
+from uuid import uuid4
 import numpy as np
 from scipy import signal, optimize
+from scipy.io import wavfile
 from nativeear import audio, read_wav, analyze, db, pitch_direction
 from advanced import pursue, spectral_attacks, rhythm_grid, masking_proxy
 from ear_v3 import fingerprint_search, quality
+from pcm_v21 import PCMChunk, iter_float32_pcm
 
 MAX_SECONDS=20
 MAX_ASSETS=20
+DECODE_CHUNK_FRAMES=8192
+FFPROBE_OUTPUT_LIMIT=1024*1024
 
 def _local(path):
     p=Path(path).expanduser().resolve(strict=True)
@@ -19,16 +25,95 @@ def _local(path):
     return p
 
 def _run(cmd,timeout=60):
-    try:return subprocess.run(cmd,stdout=subprocess.PIPE,stderr=subprocess.PIPE,check=True,timeout=timeout).stdout
-    except subprocess.CalledProcessError as exc:raise ValueError('media decode failed: '+exc.stderr.decode(errors='replace')[-1000:]) from exc
+    process=None
+    reader=None
+    output=bytearray()
+    overflow=Event()
+    read_errors=[]
+    try:
+        process=subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
+        if process.stdout is None:raise ValueError('media probe stdout pipe unavailable')
+        def drain():
+            try:
+                while len(output)<=FFPROBE_OUTPUT_LIMIT:
+                    part=process.stdout.read(min(65536,FFPROBE_OUTPUT_LIMIT+1-len(output)))
+                    if not part:break
+                    output.extend(part)
+                if len(output)>FFPROBE_OUTPUT_LIMIT:overflow.set()
+            except OSError as exc:
+                read_errors.append(exc)
+        reader=Thread(target=drain,daemon=True)
+        reader.start()
+        deadline=time.monotonic()+timeout
+        while process.poll() is None:
+            if overflow.is_set():
+                process.terminate()
+                process.wait(timeout=2)
+                raise ValueError('media probe output exceeds 1 MiB')
+            if time.monotonic()>=deadline:
+                process.kill();process.wait()
+                raise ValueError('media probe timed out')
+            time.sleep(.01)
+        reader.join(timeout=2)
+        if reader.is_alive():
+            process.kill()
+            raise ValueError('media probe reader did not terminate')
+        if overflow.is_set():raise ValueError('media probe output exceeds 1 MiB')
+        if read_errors:raise ValueError(f'media probe output read failed: {read_errors[0]}')
+        if process.returncode:raise ValueError(f'media probe failed with exit code {process.returncode}')
+        return bytes(output)
+    except OSError as exc:
+        raise ValueError(f'media probe could not start: {exc}') from exc
+    finally:
+        if process is not None and process.poll() is None:
+            process.kill();process.wait()
+        if reader is not None and reader.is_alive():reader.join(timeout=2)
+        if process is not None and process.stdout is not None:
+            process.stdout.close()
 
-def decode_media(path,max_seconds=MAX_SECONDS):
-    """Read local WAV or decode first local audio stream with installed FFmpeg. Keep native rate/channels."""
-    if not 0<max_seconds<=60:raise ValueError('max_seconds must be in (0,60]')
+def _validate_decode_limits(max_seconds,chunk_frames):
+    if type(max_seconds) not in (int,float) or not math.isfinite(max_seconds) or not 0<max_seconds<=60:
+        raise ValueError('max_seconds must be finite and in (0,60]')
+    if type(chunk_frames) is not int or not 1<=chunk_frames<=192000:
+        raise ValueError('chunk_frames must be an integer in [1,192000]')
+
+def _normalize_wav_chunk(values):
+    if values.dtype.kind=='u':
+        return (values.astype(np.float64)-128)/128
+    if values.dtype.kind=='i':
+        return values.astype(np.float64)/(-np.iinfo(values.dtype).min)
+    if values.dtype.kind=='f':
+        return values.astype(np.float64,copy=False)
+    raise ValueError('unsupported WAV PCM sample format')
+
+def iter_decode_media(path,max_seconds=MAX_SECONDS,*,chunk_frames=DECODE_CHUNK_FRAMES):
+    """Yield bounded decoded PCM chunks with sample coordinates and explicit coverage.
+
+    Coverage is only decoded-sample coverage. Container PTS continuity, codec
+    priming and presentation-time alignment remain unknown in this adapter.
+    """
+    _validate_decode_limits(max_seconds,chunk_frames)
     p=_local(path)
+    stream_id=uuid4().hex
     if p.suffix.lower()=='.wav':
         if p.stat().st_size>max_seconds*192000*2*8+1048576:raise ValueError('WAV exceeds bounded input size')
-        x,sr=read_wav(p)
+        try:
+            sr,raw=wavfile.read(p,mmap=True)
+        except (ValueError,TypeError):
+            sr,raw=wavfile.read(p)
+        if type(sr) is not int or not 8000<=sr<=192000:
+            raise ValueError('only native audio at integer rates 8–192 kHz is supported')
+        if raw.ndim==1:raw=raw[:,None]
+        if raw.ndim!=2 or not 1<=raw.shape[1]<=2:
+            raise ValueError('only mono/stereo WAV is supported')
+        max_frames=math.floor(max_seconds*sr)
+        if len(raw)>max_frames:
+            raise ValueError('audio exceeds duration limit; supply a shorter segment')
+        for start in range(0,len(raw),chunk_frames):
+            end=min(start+chunk_frames,len(raw))
+            samples=audio(_normalize_wav_chunk(raw[start:end]),sr)
+            yield PCMChunk(samples,sr,start,stream_id=stream_id)
+        return
     else:
         if not shutil.which('ffprobe') or not shutil.which('ffmpeg'):raise ValueError('FFmpeg and ffprobe must already be installed for non-WAV files')
         info=json.loads(_run(['ffprobe','-v','error','-protocol_whitelist','file,pipe','-select_streams','a:0','-show_entries','stream=sample_rate,channels','-of','json',str(p)]))
@@ -36,11 +121,45 @@ def decode_media(path,max_seconds=MAX_SECONDS):
         if not streams:raise ValueError('no audio stream')
         sr=int(streams[0]['sample_rate']);ch=int(streams[0]['channels'])
         if not 8000<=sr<=192000 or ch not in (1,2):raise ValueError('only native mono/stereo audio at 8–192 kHz supported')
-        raw=_run(['ffmpeg','-nostdin','-v','error','-protocol_whitelist','file,pipe','-i',str(p),'-map','0:a:0','-vn','-sn','-dn','-t',str(max_seconds+.1),'-c:a','pcm_f32le','-f','f32le','pipe:1'])
-        if len(raw)%(4*ch):raise ValueError('incomplete decoded audio frame')
-        x=audio(np.frombuffer(raw,dtype='<f4').reshape(-1,ch),sr)
-    if len(x)>round(max_seconds*sr):raise ValueError('audio exceeds duration limit; supply a shorter segment')
-    return x,sr
+        max_frames=math.floor(max_seconds*sr)
+        command=['ffmpeg','-nostdin','-v','error','-protocol_whitelist','file,pipe','-i',str(p),'-map','0:a:0','-vn','-sn','-dn','-t',str(max_seconds+chunk_frames/sr),'-c:a','pcm_f32le','-f','f32le','pipe:1']
+        process=None;timed_out=Event();watchdog=None
+        try:
+            process=subprocess.Popen(command,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,bufsize=0)
+            if process.stdout is None:raise ValueError('media decoder stdout pipe unavailable')
+            def terminate_on_timeout():
+                timed_out.set()
+                if process.poll() is None:process.kill()
+            watchdog=Timer(60,terminate_on_timeout);watchdog.daemon=True;watchdog.start()
+            yield from iter_float32_pcm(process.stdout,sr,ch,chunk_frames=chunk_frames,max_frames=max_frames,stream_id=stream_id)
+            try:code=process.wait(timeout=60)
+            except subprocess.TimeoutExpired as exc:
+                process.kill();process.wait()
+                raise ValueError('media decoder timed out') from exc
+            if timed_out.is_set():raise ValueError('media decoder timed out')
+            if code:raise ValueError(f'media decoder failed with exit code {code}')
+        except OSError as exc:
+            raise ValueError(f'media decoder could not start: {exc}') from exc
+        finally:
+            if watchdog is not None:watchdog.cancel()
+            if process is not None and process.stdout is not None:
+                process.stdout.close()
+            if process is not None and process.poll() is None:
+                process.kill();process.wait()
+
+def decode_media(path,max_seconds=MAX_SECONDS):
+    """Compatibility adapter returning one native-rate stereo/mono array."""
+    pieces=[];sr=None;expected_start=0;channels=None
+    for chunk in iter_decode_media(path,max_seconds):
+        if chunk.start_sample!=expected_start:
+            raise ValueError('decoded PCM chunks are not contiguous')
+        if sr is None:sr=chunk.sample_rate;channels=chunk.samples.shape[1]
+        if chunk.sample_rate!=sr or chunk.samples.shape[1]!=channels:
+            raise ValueError('decoder changed sample rate or channel count mid-stream')
+        pieces.append(chunk.samples);expected_start=chunk.end_sample
+    if not pieces or sr is None:
+        raise ValueError('media contains no decoded audio samples')
+    return np.concatenate(pieces,axis=0),sr
 
 def _assets(path,sr):
     if path is None:return {}

@@ -4,7 +4,7 @@ from decision_v13 import file_hash
 import numpy as np
 from deployment import MEDIA
 from nativeear_v5 import decode_media, _assets, _review_array
-from nativeear_v11 import separate_array, load_separator
+from nativeear_v11 import separate_array, load_separator, partition_source_candidates
 from perception_v11 import loudness, spatial, impact_profile, masking_estimate
 from music_v11 import _track_rhythm_from_attacks
 from advanced import spectral_attacks
@@ -85,8 +85,10 @@ def review(scope,media,assets=None,event_model=None,fusion_model=None,neural_mod
     stem_attacks={}
     if include_stems or 'separator' in models:
         t=time.perf_counter();graph.add('separation',('pcm',),lambda a:separate_array(a,sr,load_separator(models['separator']) if 'separator' in models else None));stems,labels,method=graph.get('separation')
-        out['source_candidates']=dict(method=method,reconstruction_max_error=float(np.max(abs(stems.sum(0)-x))),sources=[{'label':k,'rms':float(np.sqrt(np.mean(s*s)))} for k,s in zip(labels,stems)],semantic_verified=False)
-        stem_attacks={k:spectral_attacks(s,sr)['candidates_s'] if len(s)>=16 and np.max(abs(s))>1e-7 else [] for k,s in zip(labels,stems)}
+        from nativeear_v11 import partition_source_candidates
+        candidates,residual=partition_source_candidates(stems,labels)
+        out['source_candidates']=dict(method=method,reconstruction_max_error=float(np.max(abs(stems.sum(0)-x))),sources=[{'label':k,'rms':float(np.sqrt(np.mean(s*s)))} for k,s in candidates],unassigned_residual=None if residual is None else {'label':'unassigned_native_residual','rms':float(np.sqrt(np.mean(residual*residual))),'source_evidence':False},semantic_verified=False)
+        stem_attacks={k:spectral_attacks(s,sr)['candidates_s'] if len(s)>=16 and np.max(abs(s))>1e-7 else [] for k,s in candidates}
         timings['source_candidates_s']=time.perf_counter()-t
     from polyphony_v17 import evidence_graph
     t=time.perf_counter();graph.add('scene',('waveform_review',)+(('separation',) if 'source_candidates' in out else ()),lambda *unused:evidence_graph(obs,len(x)/sr,stem_attacks));out['acoustic_scene']=graph.get('scene');timings['scene_s']=time.perf_counter()-t

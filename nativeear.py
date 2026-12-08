@@ -56,8 +56,8 @@ def analyze(x,sr):
         # pad to include time-zero candidate
         peaks,_=signal.find_peaks(np.r_[0,novelty,0],height=floor,distance=max(1,int(.035*sr/hop)))
         for i in peaks-1:
-            if 0<=i<len(novelty):events.append({'time_s':round(float(i*hop/sr),6),'attack_strength':float(novelty[i]),'label':'unknown','evidence':'rms_attack'})
-    return {'status':'silence' if peak<1e-5 else 'measured','duration_s':len(x)/sr,'sample_rate':sr,'channels':x.shape[1],'peak_dbfs':db(peak),'rms_dbfs':db(np.sqrt(np.mean(x*x))),'bass_fraction':bass,'left_minus_right_db':db(rms[0])-db(rms[1]) if len(rms)==2 else None,'stereo_correlation':float(np.corrcoef(x.T)[0,1]) if len(rms)==2 and np.all(np.std(x,axis=0)>1e-9) else None,'near_full_scale_fraction':float(np.mean(np.abs(x)>=.999)),'events':events,'semantic_status':'unknown_without_reference_or_trained_model'}
+            if 0<i<len(novelty):events.append({'time_s':round(float(i*hop/sr),6),'attack_strength':float(novelty[i]),'label':'unknown','evidence':'rms_attack'})
+    return {'status':'silence' if peak<1e-5 else 'measured','duration_s':len(x)/sr,'sample_rate':sr,'channels':x.shape[1],'peak_dbfs':db(peak),'rms_dbfs':db(np.sqrt(np.mean(x*x))),'bass_fraction':bass,'left_minus_right_db':db(rms[0])-db(rms[1]) if len(rms)==2 else None,'stereo_correlation':float(np.corrcoef(x.T)[0,1]) if len(rms)==2 and np.all(np.std(x,axis=0)>1e-9) else None,'near_full_scale_fraction':float(np.mean(np.abs(x)>=.999)),'events':events,'event_boundary_status':'left_context_unobserved','event_boundary_uncertain':True,'semantic_status':'unknown_without_reference_or_trained_model'}
 
 
 def locate(mix,ref,sr,threshold=.55):

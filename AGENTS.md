@@ -1,0 +1,12 @@
+# NativeEar engineering guardrails
+
+- Keep all audio analysis local and offline by default. Never train, fit, calibrate, download pretrained weights, or select datasets without explicit operator authorization.
+- Preserve native rate, channels, timebase and input precision. Any derived or resampled view must identify its sample rate, channel policy, coverage and provenance.
+- Keep media processing bounded. Do not remove legacy duration limits until every consumer supports chunking, cancellation, explicit coverage and bounded memory.
+- Distinguish decoded-sample coverage from media presentation timestamps and continuity. Unknown coverage is not silence; matching durations do not prove synchronization.
+- Boundary-aware onset context must be actual contiguous same-stream PCM chunks; caller-asserted padding, pre-roll duration or boundary labels are not evidence. Events whose support crosses a clip edge remain censored candidates.
+- Keep additive separation residual separate from source candidates; reconstruction quality does not prove semantic isolation.
+- Treat deterministic DSP outputs as measurements/candidates and untrained neural outputs as untrained. Do not claim semantic accuracy, calibrated confidence, source counts or perceptual compliance without suitable validation.
+- Preserve existing user projects. CapCut tests use new disposable projects and never alter originals.
+- Add non-training tests to `verify_no_training.py` explicitly. Never run unrestricted discovery or historical training scripts during code-only work.
+- Keep releases cumulative and source-only. Exclude audio, model weights, caches, secrets and unnecessary generated files; verify ZIP integrity and SHA-256.

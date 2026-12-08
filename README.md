@@ -1,8 +1,14 @@
-# NativeEar v0.19 — Shared native processing and audio-text interfaces
+# NativeEar v0.22 — R0 corrections and bounded PCM foundation
 
 The complete cumulative **source-only** acoustic analyzer and trainable local model. NativeEar analyzes actual waveform samples, not speech transcripts. It is not a pretrained, general audio-language model. There are no downloaded or bundled model weights, training audio, mandatory external model APIs or automatic CapCut edits. Locally trained weights are produced only when the user explicitly runs training. v0.5 capabilities remain available; this release adds scoped MCP transport, explicit raw waveform excerpts, project preflight, and a real-audio training/evaluation workflow.
 
-**Current development phase: code only. Training is paused.** `setup.ps1 -Verify` now runs an explicit non-training allowlist. Do not execute historical training examples or unrestricted test discovery until training is authorized. See `docs/MASTER_ROADMAP.md` and the v0.19 section below.
+**Current development phase: code only. Training is prohibited until separately authorized.** Training examples later in this historical document are not instructions to execute. Do not run training, fitting, optimizer steps, calibration or unrestricted test discovery. `verify_no_training.py --base-only` runs the platform-independent non-training allowlist; the full allowlist additionally requires optional PyTorch. See `PROGRESS.md`, `docs/ENGINEERING_V22.md` and `docs/MASTER_ROADMAP.md`.
+
+## v0.22 current implementation
+
+The current cumulative source is v0.22. R0 fixes sample-rate/input contracts, short feature vectors, onset-at-zero false candidates in both spectral and RMS paths, source-separation residual attribution, render coverage gating and legacy bridge path scoping. R1 work adds immutable sample-indexed PCM chunks, exact rational sample times, half-open decoded-sample coverage, memory-mapped/chunked WAV reads, and bounded incremental FFmpeg stdout rather than `subprocess.run(..., PIPE)` buffering the entire decoded file. Render inspection now also checks packet PTS continuity and fails closed on gaps, overlaps or unavailable timestamps.
+
+`iter_decode_media(path, max_seconds=20, chunk_frames=8192)` yields `PCMChunk` records. The legacy `decode_media` adapter still returns a complete array, and high-level analysis remains duration-limited until downstream analysis, evidence and reporting can consume chunks end-to-end. Chunk coverage means the decoder produced those samples; source presentation timestamps, codec priming, internal timestamp gaps and AV synchronization remain unknown. No gap-free media claim follows from sequential decoded sample indexes.
 
 ## v0.8 additions (historical)
 
