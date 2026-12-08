@@ -34,21 +34,34 @@ class TransformCache:
     """
     def __init__(self,budget_bytes=32*1024*1024):
         if type(budget_bytes) is not int or not 0<=budget_bytes<=128*1024*1024:raise ValueError('invalid cache budget')
-        self.budget=budget_bytes;self.bytes=0;self.hits=0;self.misses=0;self._cache={}
+        self.budget=budget_bytes;self.bytes=0;self.input_bytes=0;self.hits=0;self.misses=0;self._cache={};self._inputs={}
     def get(self,pcm,sr,operation,fn):
         if not isinstance(pcm,np.ndarray) or pcm.flags.writeable or type(sr) is not int or not isinstance(operation,tuple):raise ValueError('immutable PCM and explicit transform key required')
-        # A read-only view with a writable base is unsafe. The caller owns the buffer.
+        # Count and retain the immutable root buffer, not only the transform copy.
         base=pcm
         while isinstance(base.base,np.ndarray):
             base=base.base
             if base.flags.writeable:raise ValueError('mutable PCM base')
+        backing=base.base
+        if isinstance(backing,memoryview):
+            if not backing.readonly or not isinstance(backing.obj,bytes):raise ValueError('PCM must be backed by immutable bytes')
+            input_bytes=backing.nbytes
+        elif isinstance(backing,bytes):
+            input_bytes=len(backing)
+        else:
+            raise ValueError('PCM must be backed by immutable bytes')
         key=(id(pcm),sr,operation)
         if key in self._cache:self.hits+=1;return self._cache[key][1]
         self.misses+=1;result=fn(pcm,sr)
         if not isinstance(result,np.ndarray):raise ValueError('cache only supports ndarray transforms')
         # Store independent immutable bytes, preventing alias mutation through views.
-        if result.nbytes<=self.budget-self.bytes and len(self._cache)<32:
+        input_key=id(base)
+        additional_input=0 if input_key in self._inputs else input_bytes
+        if result.nbytes<=self.budget-self.bytes-self.input_bytes-additional_input and len(self._cache)<32:
             frozen=np.frombuffer(result.tobytes(order='C'),dtype=result.dtype).reshape(result.shape)
-            self._cache[key]=(pcm,frozen);self.bytes+=frozen.nbytes;return frozen
+            self._cache[key]=(pcm,frozen);self.bytes+=frozen.nbytes
+            if additional_input:
+                self._inputs[input_key]=(base,input_bytes);self.input_bytes+=input_bytes
+            return frozen
         return result
-    def report(self):return {'hits':self.hits,'misses':self.misses,'retained_bytes':self.bytes,'budget_bytes':self.budget,'entries':len(self._cache)}
+    def report(self):return {'hits':self.hits,'misses':self.misses,'retained_bytes':self.bytes+self.input_bytes,'retained_transform_bytes':self.bytes,'retained_input_bytes':self.input_bytes,'budget_bytes':self.budget,'entries':len(self._cache)}

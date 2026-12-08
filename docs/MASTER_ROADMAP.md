@@ -105,3 +105,7 @@ System FFmpeg/ffprobe 6.1.1 enabled real FLAC decode and disposable MP4 render c
 ## v0.28 — globally anchored spectral frame grid
 
 When `spectral_attacks_v21` receives sample-indexed chunks, it now aligns frames to global sample multiples rather than the local pre-roll buffer start and reports the grid origin/hop. A regression test covers non-hop-aligned starts. This improves timing-coordinate consistency only; local normalization, right-context buffering, and chunk-boundary event ownership are not yet seam-equivalent. Keep the 20-second limit until those properties are implemented and measured. See `ENGINEERING_V28.md`.
+
+## v0.29 — transform-cache retained-buffer budget
+
+The transform cache now rejects reversibly read-only NumPy-owned inputs and requires immutable byte-backed PCM. Its cap includes the retained source allocation and copied transform outputs, and reports each component. This only bounds the transform cache itself; `Graph._values`, temporary working buffers, and opaque nested arrays remain outside the cap. Complete R2-02 with DAG-wide accounting/reclamation before claiming a review-wide memory bound. See `ENGINEERING_V29.md`.

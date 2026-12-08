@@ -18,13 +18,29 @@ class GraphChecks(unittest.TestCase):
     def test_failure_not_cached(self):
         g=Graph().add('bad',(),lambda:1/0);self.assertRaises(ZeroDivisionError,g.get,'bad');self.assertEqual(g.report()['executed'],[])
     def test_exact_cache(self):
-        a=np.arange(20,dtype=float);a.setflags(write=False);c=TransformCache(1024);f=lambda x,s:x*2
+        a=np.frombuffer(np.arange(20,dtype=float).tobytes(),dtype=float);c=TransformCache(1024);f=lambda x,s:x*2
         r=c.get(a,16000,('f',),f);self.assertIs(r,c.get(a,16000,('f',),f));self.assertEqual(c.hits,1);self.assertRaises(ValueError,r.setflags,write=True)
-        b=a.copy();b.setflags(write=False);c.get(b,16000,('f',),f);self.assertEqual(c.misses,2);c.get(a,48000,('f',),f);self.assertEqual(c.misses,3)
+        b=np.frombuffer(a.tobytes(),dtype=float);c.get(b,16000,('f',),f);self.assertEqual(c.misses,2);c.get(a,48000,('f',),f);self.assertEqual(c.misses,3)
     def test_budget_and_mutable(self):
         a=np.arange(20,dtype=float);c=TransformCache(1);self.assertRaises(ValueError,c.get,a,16000,('x',),lambda x,s:x)
         b=a.view();b.setflags(write=False);self.assertRaises(ValueError,c.get,b,16000,('x',),lambda x,s:x)
-        a.setflags(write=False);c.get(a,16000,('x',),lambda x,s:x);self.assertEqual(c.report()['retained_bytes'],0)
+        a=np.frombuffer(np.arange(20,dtype=float).tobytes(),dtype=float);c.get(a,16000,('x',),lambda x,s:x);self.assertEqual(c.report()['retained_bytes'],0)
+    def test_budget_includes_source_and_transform_buffers(self):
+        a=np.frombuffer(np.arange(20,dtype=float).tobytes(),dtype=float)
+        c=TransformCache(a.nbytes+1)
+        result=c.get(a,16000,('half',),lambda x,s:x[::2])
+        self.assertEqual(result.size,10)
+        self.assertEqual(c.report()['entries'],0)
+        self.assertEqual(c.report()['retained_bytes'],0)
+        c=TransformCache(a.nbytes*2)
+        c.get(a,16000,('half',),lambda x,s:x[::2])
+        self.assertEqual(c.report()['retained_input_bytes'],a.nbytes)
+        self.assertEqual(c.report()['retained_transform_bytes'],a.nbytes//2)
+        self.assertLessEqual(c.report()['retained_bytes'],c.report()['budget_bytes'])
+    def test_rejects_reversible_readonly_input(self):
+        a=np.arange(20,dtype=float);a.setflags(write=False)
+        c=TransformCache(1024)
+        self.assertRaisesRegex(ValueError,'immutable bytes',c.get,a,16000,('x',),lambda x,s:x)
     def test_review_parity(self):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d);sr=48000;t=np.arange(sr)/sr;x=np.column_stack([.2*np.sin(t*440*2*np.pi),.1*np.cos(t*330*2*np.pi)]).astype('float32');wavfile.write(p/'a.wav',sr,x);wavfile.write(p/'b.wav',sr,x*.2)

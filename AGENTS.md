@@ -10,6 +10,7 @@
 - A centered detector may call pre-roll complete only when it covers at least half the longest analysis window; detections within any uncovered support stay censored.
 - Chunk-based spectral frame times must map to a global sample-grid origin; local chunk origins can create split-dependent timing shifts.
 - `PCMChunk.samples` must be immutable at the backing-buffer level, not only have NumPy's writeable flag cleared.
+- Transform-cache byte budgets include retained immutable PCM backing storage plus copied outputs; this is not a DAG-wide or working-set memory cap.
 - Onset thresholds must not let a loud event erase weak following events or let startup padding create a time-zero onset; test both against steady-tone and quiet-after-loud fixtures.
 - Keep additive separation residual separate from source candidates; reconstruction quality does not prove semantic isolation.
 - Treat deterministic DSP outputs as measurements/candidates and untrained neural outputs as untrained. Do not claim semantic accuracy, calibrated confidence, source counts or perceptual compliance without suitable validation.

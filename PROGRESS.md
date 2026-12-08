@@ -1,3 +1,14 @@
+# NativeEar v0.29 progress
+
+## v0.29 verified batch
+
+- `TransformCache` now accepts only arrays backed by immutable `bytes` (or read-only memoryviews directly backed by bytes), rejecting read-only flags on reversibly mutable owned arrays.
+- Its configured budget now includes both retained source backing buffers and immutable transform copies; reports split the two categories and total retained bytes.
+- Focused graph/cache tests: 8 passed. Cumulative base-only suite: 147 passed, 0 skipped. Full explicit allowlist: 183 tests, 10 import errors because Torch is unavailable, 173 remaining passed, 0 skipped.
+- Seven Linux runs on a 2-second mono float32 input (96,000 samples; 384,000-byte source) with a 128,000-byte transform: cache miss p50 0.024 ms / p95 0.133 ms; hit p50 0.508 us / p95 4.593 us. One retained entry accounts for 512,000 bytes total. These are narrow Python timings, not end-to-end/RSS or target-Windows results.
+- This does not account for all arrays retained by `Graph._values` or working buffers during stages. R2-02 remains open for DAG-wide accounting and reclamation.
+- No model/data/weights or training changes.
+
 # NativeEar v0.28 progress
 
 ## v0.28 verified batch

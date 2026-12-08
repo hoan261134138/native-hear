@@ -20,7 +20,7 @@
 | R1-02 | Decoder samples carry no original packet PTS; extents do not expose internal gaps | AV timing and missing-audio correctness | Bounded packet timestamp inspection with explicit gaps/unknown and codec-delay semantics | R1/R6 | open |
 | R1-03 | `decode_media` compatibility adapter still joins the whole clip and downstream review expects arrays | Long-media support | Migrate event/representation stages to chunk-aware operation with global grid, bounded memory and seam-equivalence tests | R1/R2 | open |
 | R2-01 | Empty geometric filter bands and 16 kHz assumptions | Spectral accuracy/performance | Versioned native/full-band frame bank and exact filterbank | R2 | open |
-| R2-02 | Graph cache budget excludes graph-retained arrays | Resource correctness | DAG-wide owned-buffer/working-set accounting | R2 | open |
+| R2-02 | Transform-cache budget previously excluded its retained immutable PCM source; graph still retains stage outputs for the request | Resource correctness | Count immutable cache input and output buffers against the cache budget (v0.29); then add DAG-wide owned-buffer/working-set accounting and reclamation | R2 | in_progress |
 | R3-01 | Dense anchor and reference boundary behavior | Timing correctness | Uncertainty-aware fitting and boundary-aware pursuit | R3 | open |
 | R4-01 | Loudness/perceptual domains have no standards oracle | Perceptual accuracy | BS.1770/EBU conformance and domain-qualified proxies | R4 | open |
 | R5-01 | Capture lacks native device position/QPC/gaps | Streaming accuracy | WASAPI native adapter and gap-aware clock segments | R5 | open |
