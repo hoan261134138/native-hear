@@ -2,7 +2,7 @@ import json,shutil,subprocess,tempfile,unittest,wave
 from pathlib import Path
 from unittest.mock import patch
 from deployment import Scope
-from render_coverage_v20 import _audio_packet_records,assess_extent,assess_packet_pts,inspect_audio_timing,inspect_render
+from render_coverage_v20 import _audio_packet_records,_decoded_frame_pts_mapping,assess_extent,assess_packet_pts,inspect_audio_timing,inspect_render
 from mcp_local import Server
 
 class RenderCoverage(unittest.TestCase):
@@ -52,6 +52,40 @@ class RenderCoverage(unittest.TestCase):
             _,unknown_delay=_audio_packet_records(Path('local.wav'))
         self.assertEqual(unknown_delay['status'],'unknown')
         self.assertFalse(unknown_delay['applied_to_decoded_samples'])
+    def test_decoded_frame_mapping_associates_sample_ranges_and_reports_gaps(self):
+        response={'streams':[{'sample_rate':'1000','time_base':'1/1000'}],
+                  'frames':[{'best_effort_timestamp':0,'nb_samples':100},
+                            {'best_effort_timestamp':150,'nb_samples':100}]}
+        with patch('render_coverage_v20._run',return_value=json.dumps(response).encode()):
+            mapping=_decoded_frame_pts_mapping(Path('local.wav'),200,1000,.02)
+        self.assertEqual(mapping['status'],'mapped_with_timestamp_discontinuities')
+        self.assertEqual(mapping['gaps'][0]['decoded_sample_boundary'],100)
+        self.assertAlmostEqual(mapping['gaps'][0]['duration_s'],.05)
+        self.assertEqual([segment['decoded_sample_start'] for segment in mapping['segments']],[0,100])
+        overlap={'streams':[{'sample_rate':'1000','time_base':'1/1000'}],
+                 'frames':[{'best_effort_timestamp':0,'nb_samples':100},
+                           {'best_effort_timestamp':50,'nb_samples':100}]}
+        with patch('render_coverage_v20._run',return_value=json.dumps(overlap).encode()):
+            overlapped=_decoded_frame_pts_mapping(Path('local.wav'),200,1000,.02)
+        self.assertEqual(overlapped['status'],'mapped_with_timestamp_discontinuities')
+        self.assertEqual(overlapped['overlaps'][0]['decoded_sample_boundary'],100)
+        with patch('render_coverage_v20._run',return_value=json.dumps(response).encode()):
+            mismatched=_decoded_frame_pts_mapping(Path('local.wav'),201,1000,.02)
+        self.assertEqual(mismatched['status'],'unknown')
+        self.assertIn('does not match',mismatched['reason'])
+        incomplete={'streams':[{'sample_rate':'1000','time_base':'1/1000'}],
+                    'frames':[{'best_effort_timestamp':0,'nb_samples':100},
+                              {'nb_samples':100}]}
+        with patch('render_coverage_v20._run',return_value=json.dumps(incomplete).encode()):
+            unknown=_decoded_frame_pts_mapping(Path('local.wav'),200,1000,.02)
+        self.assertEqual(unknown['status'],'unknown')
+        drift={'streams':[{'sample_rate':'1000','time_base':'1/1000'}],
+               'frames':[{'best_effort_timestamp':i*110,'nb_samples':100} for i in range(4)]}
+        with patch('render_coverage_v20._run',return_value=json.dumps(drift).encode()):
+            cumulative=_decoded_frame_pts_mapping(Path('local.wav'),400,1000,.02)
+        self.assertEqual(cumulative['status'],'mapped_with_timestamp_discontinuities')
+        self.assertEqual(cumulative['gaps'],[])
+        self.assertEqual(cumulative['cumulative_deviation']['reason'],'accumulated_decoded_frame_timestamp_offset')
     @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'),'ffmpeg required')
     def test_audio_timing_keeps_packet_and_decoded_sample_domains_separate(self):
         with tempfile.TemporaryDirectory() as d:
@@ -66,12 +100,13 @@ class RenderCoverage(unittest.TestCase):
         self.assertIsNone(result['container_stream']['start_s'])
         self.assertAlmostEqual(result['container_stream']['duration_s'],1.)
         self.assertEqual(result['packet_pts_coverage']['status'],'unknown')
-        self.assertEqual(result['source_pts_to_sample_mapping']['status'],'unknown')
+        self.assertEqual(result['decoded_frame_pts_to_sample_mapping']['status'],'mapped_by_decoded_frame_order')
+        self.assertEqual(result['source_packet_pts_to_sample_mapping']['status'],'unknown')
         self.assertFalse(result['gap_free_verified'])
         self.assertFalse(result['codec_delay_metadata']['applied_to_decoded_samples'])
         self.assertEqual(json.loads(via_mcp['content'][0]['text']),result)
     @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'),'ffmpeg required')
-    def test_aac_skip_samples_are_reported_without_mapping_to_pcm(self):
+    def test_aac_skip_samples_are_reported_without_applying_codec_delay(self):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)/'audio.m4a'
             subprocess.run(['ffmpeg','-nostdin','-v','error','-f','lavfi','-i','sine=frequency=440:sample_rate=16000:duration=1','-c:a','aac','-b:a','64k',str(p)],check=True,timeout=30)
@@ -84,7 +119,9 @@ class RenderCoverage(unittest.TestCase):
             result['decoded_vs_container_duration_s'],
             result['decoded_sample_coverage']['decoded_duration_s']-result['container_stream']['duration_s'],
         )
-        self.assertEqual(result['source_pts_to_sample_mapping']['status'],'unknown')
+        self.assertEqual(result['decoded_frame_pts_to_sample_mapping']['status'],'mapped_by_decoded_frame_order')
+        self.assertEqual(result['decoded_frame_pts_to_sample_mapping']['frame_sample_count'],result['decoded_sample_coverage']['end_sample'])
+        self.assertEqual(result['source_packet_pts_to_sample_mapping']['status'],'unknown')
         self.assertFalse(result['gap_free_verified'])
     @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'),'ffmpeg required')
     def test_real_render_and_mcp(self):

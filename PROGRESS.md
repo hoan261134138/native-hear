@@ -1,3 +1,13 @@
+# NativeEar v0.39 progress
+
+## v0.39 verified batch
+
+- Extended `inspect_audio_timing` with decoded-frame timestamp-to-PCM sample-range association. It returns `unknown` unless frame timestamps, time base and positive per-frame sample counts are available and the sum of those counts exactly matches separately observed FFmpeg PCM output. It detects timestamp gaps, overlaps and cumulative drift while keeping the source-packet mapping, codec-delay correction and gap-free claims unknown/false.
+- Generated local WAV, AAC, MP3 and FLAC fixtures all had decoded-frame sample totals matching FFmpeg PCM output; AAC retained the observed 1,024-sample skip side data without applying it. These are synthetic fixtures on this FFmpeg build, not general codec/version validation or evidence of acoustic continuity.
+- Focused render/timing suite: 12 passed. Cumulative platform-independent allowlist: 162 passed, 0 skipped.
+- Consolidating stream, packet and frame metadata into one bounded FFprobe request reduced seven-run Linux timing for a generated 2 s, 16 kHz mono AAC sine file to p50 131.293 ms and p95 (nearest-rank, maximum of seven) 140.825 ms; median Python-traced peak was 1,120,430 bytes. The v0.38 comparison was 170.802/208.997 ms and 1,106,884 bytes. A 60 s AAC combined metadata response was 239,523 bytes, below the existing 1 MiB subprocess-output cap. This does not remove FFprobe's frame decode separate from FFmpeg's PCM decode; traced memory excludes process/native allocations and timings are not Windows/Ryzen measurements.
+- This partially advances R1-02. Reliable packet-to-output association, priming/padding correction, explicit decoded-sample gap spans, Windows/Ryzen measurements and real-media quality checks remain open. No training, data downloads, semantic-hearing claims or CapCut edits.
+
 # NativeEar v0.38 progress
 
 ## v0.38 verified batch

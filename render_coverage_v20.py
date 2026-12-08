@@ -1,5 +1,6 @@
-"""Conservative packet/decoded-audio timing inspection; neither proves gap-free audio."""
+"""Conservative packet and decoded-frame timing inspection; neither proves gap-free audio."""
 import argparse,json,math,shutil
+from fractions import Fraction
 from deployment import Scope,MEDIA
 from decision_v13 import file_hash
 from nativeear_v5 import decode_media,iter_decode_media,_run
@@ -49,9 +50,20 @@ def assess_packet_pts(packets,audio_start,audio_duration,tolerance_s=.02):
     status='continuous_packet_timestamps' if not gaps and not overlaps and not extent_overrun and cumulative_deviation is None else 'discontinuous_packet_timestamps'
     return {'status':status,'packet_count':len(intervals),'head_offset_s':intervals[0][0]-audio_start,'tail_offset_s':expected_end-intervals[-1][1],'gaps':gaps,'overlaps':overlaps,'outside_stream_extent':extent_overrun,'cumulative_deviation':cumulative_deviation,'max_cumulative_offset_s':max_cumulative_offset,'gap_free_verified':False,'warning':'Packet timestamp continuity does not prove decoded sample continuity, audible continuity, or AV synchronization.'}
 
-def _audio_packet_records(path):
-    raw=_run(['ffprobe','-v','error','-protocol_whitelist','file,pipe','-select_streams','a:0','-show_packets','-show_entries','packet=pts_time,duration_time,side_data_list','-of','json',str(path)],timeout=30)
-    packets=json.loads(raw).get('packets',[])
+def _probe_records(metadata,key,record_type):
+    records=metadata.get(key)
+    if records is not None:return records
+    combined=metadata.get('packets_and_frames',[])
+    if not isinstance(combined,list):raise ValueError('ffprobe packet/frame metadata is malformed')
+    if any(not isinstance(record,dict) for record in combined):
+        raise ValueError('ffprobe packet/frame metadata is malformed')
+    return [record for record in combined if record.get('type')==record_type]
+
+def _audio_packet_records(path,metadata=None):
+    if metadata is None:
+        raw=_run(['ffprobe','-v','error','-protocol_whitelist','file,pipe','-select_streams','a:0','-show_packets','-show_entries','packet=pts_time,duration_time,side_data_list','-of','json',str(path)],timeout=30)
+        metadata=json.loads(raw)
+    packets=_probe_records(metadata,'packets','packet')
     if not isinstance(packets,list):raise ValueError('ffprobe packet metadata is malformed')
     records=[];skip_samples=0;discard_padding=0;skip_records=0;unknown_skip_metadata=False
     for packet in packets:
@@ -81,15 +93,60 @@ def _audio_packet_records(path):
 def _unknown_packet_coverage(reason,packet_count=0):
     return {'status':'unknown','reason':reason,'packet_count':packet_count,'gaps':[],'overlaps':[],'cumulative_deviation':None,'max_cumulative_offset_s':0.,'gap_free_verified':False}
 
+def _decoded_frame_pts_mapping(path,decoded_samples,sample_rate,tolerance_s,metadata=None):
+    if metadata is None:
+        raw=_run(['ffprobe','-v','error','-protocol_whitelist','file,pipe','-select_streams','a:0','-show_streams','-show_frames','-show_entries','stream=sample_rate,time_base:frame=best_effort_timestamp,nb_samples','-of','json',str(path)],timeout=30)
+        metadata=json.loads(raw)
+    streams=metadata.get('streams',[]);frames=_probe_records(metadata,'frames','frame')
+    if not isinstance(streams,list) or len(streams)!=1 or not isinstance(frames,list):
+        raise ValueError('ffprobe decoded-frame metadata is malformed')
+    if not frames:return {'status':'unknown','reason':'decoded frame timestamps unavailable','frame_count':0,'decoded_sample_count':decoded_samples,'frame_sample_count':0,'segments':[],'gaps':[],'overlaps':[],'max_cumulative_offset_s':0.}
+    try:
+        frame_rate=int(streams[0]['sample_rate'])
+        numerator,denominator=(int(value) for value in streams[0]['time_base'].split('/'))
+        if frame_rate!=sample_rate or numerator<=0 or denominator<=0:raise ValueError
+        time_base=Fraction(numerator,denominator)
+        parsed=[(Fraction(int(frame['best_effort_timestamp']))*time_base,int(frame['nb_samples'])) for frame in frames]
+    except (AttributeError,TypeError,ValueError,KeyError,ZeroDivisionError):
+        return {'status':'unknown','reason':'decoded-frame timestamps, sample counts or time base unavailable','frame_count':len(frames),'decoded_sample_count':decoded_samples,'frame_sample_count':None,'segments':[],'gaps':[],'overlaps':[],'max_cumulative_offset_s':0.}
+    if any(count<=0 for _,count in parsed):
+        return {'status':'unknown','reason':'decoded-frame sample counts are invalid','frame_count':len(frames),'decoded_sample_count':decoded_samples,'frame_sample_count':None,'segments':[],'gaps':[],'overlaps':[],'max_cumulative_offset_s':0.}
+    frame_sample_count=sum(count for _,count in parsed)
+    if frame_sample_count!=decoded_samples:
+        return {'status':'unknown','reason':'FFprobe frame sample total does not match decoded PCM output','frame_count':len(frames),'decoded_sample_count':decoded_samples,'frame_sample_count':frame_sample_count,'segments':[],'gaps':[],'overlaps':[],'max_cumulative_offset_s':0.}
+    tolerance=Fraction(str(tolerance_s));sample_duration=Fraction(1,sample_rate)
+    first_pts=parsed[0][0];sample_cursor=0;segments=[];gaps=[];overlaps=[]
+    max_cumulative_offset=Fraction(0);cumulative_deviation=None;segment_start_pts=first_pts;segment_start_sample=0;segment_frames=0
+    previous_end=None
+    for frame_index,(pts,count) in enumerate(parsed):
+        expected_pts=first_pts+sample_cursor*sample_duration
+        offset=pts-expected_pts
+        max_cumulative_offset=max(max_cumulative_offset,abs(offset))
+        if cumulative_deviation is None and abs(offset)>tolerance:
+            cumulative_deviation={'frame_index':frame_index,'offset_s':float(offset),'reason':'accumulated_decoded_frame_timestamp_offset'}
+        delta=pts-previous_end if previous_end is not None else Fraction(0)
+        if previous_end is not None and abs(delta)>tolerance:
+            segments.append({'decoded_sample_start':segment_start_sample,'decoded_sample_end':sample_cursor,'pts_start_s':float(segment_start_pts),'pts_end_s':float(previous_end),'frame_count':segment_frames})
+            row={'decoded_sample_boundary':sample_cursor,'previous_frame_end_s':float(previous_end),'next_frame_start_s':float(pts),'duration_s':float(abs(delta))}
+            if delta>0:gaps.append(row)
+            else:overlaps.append(row)
+            segment_start_sample=sample_cursor;segment_start_pts=pts;segment_frames=0
+        segment_frames+=1
+        previous_end=pts+count*sample_duration
+        sample_cursor+=count
+    segments.append({'decoded_sample_start':segment_start_sample,'decoded_sample_end':sample_cursor,'pts_start_s':float(segment_start_pts),'pts_end_s':float(previous_end),'frame_count':segment_frames})
+    status='mapped_by_decoded_frame_order' if not gaps and not overlaps and cumulative_deviation is None else 'mapped_with_timestamp_discontinuities'
+    return {'status':status,'frame_count':len(parsed),'decoded_sample_count':decoded_samples,'frame_sample_count':frame_sample_count,'frame_time_base':f'{numerator}/{denominator}','segments':segments,'gaps':gaps,'overlaps':overlaps,'cumulative_deviation':cumulative_deviation,'max_cumulative_offset_s':float(max_cumulative_offset),'basis':'FFprobe decoded-frame order and sample counts; total frame samples exactly matched the separate PCM decoder output.'}
+
 def inspect_audio_timing(scope,media,max_seconds=20,tolerance_s=.02):
-    """Inspect packet PTS and decoded sample count separately; do not infer their mapping."""
+    """Map decoded-frame order to PCM ranges only on exact aggregate sample-count agreement."""
     if type(max_seconds) not in (int,float) or not math.isfinite(max_seconds) or not 0<max_seconds<=60:
         raise ValueError('max_seconds must be finite and in (0,60]')
     if type(tolerance_s) not in (int,float) or not math.isfinite(tolerance_s) or not 0<=tolerance_s<=.1:
         raise ValueError('tolerance_s must be finite and in [0,.1]')
     p=scope.path(media,MEDIA);before=file_hash(p)
     if not shutil.which('ffprobe') or not shutil.which('ffmpeg'):raise ValueError('installed FFmpeg and ffprobe required')
-    metadata=json.loads(_run(['ffprobe','-v','error','-protocol_whitelist','file,pipe','-select_streams','a:0','-show_entries','stream=start_time,duration,sample_rate,channels','-of','json',str(p)],timeout=15))
+    metadata=json.loads(_run(['ffprobe','-v','error','-protocol_whitelist','file,pipe','-select_streams','a:0','-show_streams','-show_packets','-show_frames','-show_entries','stream=start_time,duration,duration_ts,time_base,sample_rate,channels:packet=pts_time,duration_time,side_data_list:frame=best_effort_timestamp,nb_samples','-of','json',str(p)],timeout=30))
     streams=metadata.get('streams',[])
     if len(streams)!=1:raise ValueError('exactly one selected audio stream is required')
     stream=streams[0]
@@ -120,7 +177,8 @@ def inspect_audio_timing(scope,media,max_seconds=20,tolerance_s=.02):
     if decoded_rate is None:raise ValueError('media contains no decoded audio samples')
     if decoded_rate!=sample_rate or decoded_channels!=channels:
         raise ValueError('decoded sample rate or channel count conflicts with container metadata')
-    packet_records,codec_delay=_audio_packet_records(p)
+    packet_records,codec_delay=_audio_packet_records(p,metadata)
+    frame_mapping=_decoded_frame_pts_mapping(p,decoded_samples,decoded_rate,tolerance_s,metadata)
     if audio_start is None or audio_duration is None:
         packet_coverage=_unknown_packet_coverage('audio stream PTS extents unavailable',len(packet_records))
     else:
@@ -147,9 +205,10 @@ def inspect_audio_timing(scope,media,max_seconds=20,tolerance_s=.02):
             'sample_rate':sample_rate,'channels':channels,
         },
         'codec_delay_metadata':codec_delay,
-        'source_pts_to_sample_mapping':{
+        'decoded_frame_pts_to_sample_mapping':frame_mapping,
+        'source_packet_pts_to_sample_mapping':{
             'status':'unknown',
-            'reason':'packet timestamps and decoded output frames are inspected separately; packet-to-frame association and codec delay are not applied',
+            'reason':'packet records are inspected separately from the sample-aligned decoded-frame timeline',
         },
         'gap_free_verified':False,
         'timeline_alignment_verified':False,
