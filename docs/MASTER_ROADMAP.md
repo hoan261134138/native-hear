@@ -129,3 +129,7 @@ Added opt-in `ChunkedSpectralAttackAnalyzer`, which normalizes arbitrary decoder
 ## v0.34 — expose fixed-block quality uncertainty
 
 Streaming reports now machine-mark whole-record parity as unverified. A synthetic comparison confirmed sensitivity changes: whole-record analysis found three attacks in a loud-then-quiet fixture, while 0.5 s blocks with 100 ms context found only one; longer block/context recovered all fixture events with higher latency/memory. Do not migrate the main review or treat chunk invariance as quality parity until a stable online threshold method is validated. See `ENGINEERING_V34.md`.
+
+## v0.35 — exclude padded context edges from novelty scale
+
+Per-window STFT startup padding was contaminating the maximum used to normalize novelty and suppressed weak interior events in short blocks. The detector now zeros the first difference and excludes half-window edge frames from normalization. The prior 0.5-second-block loud/quiet fixture and a repeated-onset fixture now match whole-record candidate times. This is a targeted synthetic fix; global threshold stability, broader whole-record parity and integrated review migration remain open. See `ENGINEERING_V35.md`.

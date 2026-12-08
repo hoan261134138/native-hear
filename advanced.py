@@ -129,7 +129,15 @@ def spectral_attacks_v21(x,sr=None,pre_roll=None,post_roll=None):
     for seconds in (.012,.032,.08):
         n=min(len(combined),max(16,round(sr*seconds))); step=min(n,hop)
         _,t,z=signal.stft(combined.T,fs=sr,nperseg=n,noverlap=n-step,boundary='zeros',padded=True,axis=-1)
-        m=np.sqrt(np.mean(np.abs(z)**2,axis=0)); log=np.log1p(m*1000); d=np.maximum(0,np.diff(log,axis=1,prepend=0)).mean(0); d=d/max(d.max(),1e-12); tracks.append((t,d))
+        m=np.sqrt(np.mean(np.abs(z)**2,axis=0)); log=np.log1p(m*1000)
+        d=np.maximum(0,np.diff(log,axis=1,prepend=log[:,:1])).mean(0)
+        edge_frames=max(1,(n+2*step-1)//(2*step))
+        if len(d)>2*edge_frames:
+            scale=d[edge_frames:-edge_frames].max()
+            d[:edge_frames]=0;d[-edge_frames:]=0
+        else:
+            scale=d.max()
+        d=d/max(scale,1e-12);tracks.append((t,d))
     grid=tracks[0][0]; novelty=np.mean([np.interp(grid,t,d) for t,d in tracks],axis=0)
     med=np.median(novelty); threshold=max(.13,med+4*np.median(abs(novelty-med)))
     peaks,_=signal.find_peaks(np.r_[0,novelty,0],height=threshold,distance=max(1,round(.045*sr/hop)))

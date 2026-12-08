@@ -1,10 +1,20 @@
+# NativeEar v0.35 progress
+
+## v0.35 verified batch
+
+- Fixed a real source of chunk-dependent novelty scaling: STFT zero-padding at each pre/post context edge contributed artificial startup novelty and could dominate the per-buffer normalization maximum.
+- Spectral novelty now starts with a zero first difference and excludes each window's half-support edge frames from normalization; edge frames are zeroed before scale/threshold processing. Existing boundary censoring remains explicit.
+- Re-ran the prior loud-then-quiet probe: whole and 0.5-second fixed-block results now match at 0.36, 0.92 and 1.44 s (3/3); repeated-onset fixture also matches 4/4. These synthetic fixtures do not establish broad accuracy or whole-record parity.
+- Focused edge, quiet-event, split-invariance and boundary-censoring tests: passed. Cumulative base-only suite: 155 passed, 0 skipped. Full explicit allowlist: 191 tests, 10 import errors because Torch is unavailable, 181 remaining passed, 0 skipped.
+- Seven Linux runs, 2-second 16 kHz WAV through 257-frame decoder reads, 0.5-second blocks and 100 ms context: decode-to-report p50 43.161 ms / p95 89.132 ms; median Python-traced peak 4,669,363 bytes. Host timing variance is high; not process RSS or Windows performance.
+
 # NativeEar v0.34 progress
 
 ## v0.34 verified batch
 
 - Streaming attack reports now identify `stream_analysis_mode=fixed_block_partition_invariant` and explicitly set `whole_record_parity_verified=false`; warning text carries the same limitation.
-- Synthetic quality probe found a concrete sensitivity regression: whole-record analysis found attacks at 0.36, 0.92 and 1.44 s after a loud first event; 0.5 s blocks with 100 ms context reported only 0.36 s. 1.5 s blocks or 0.5 s blocks with 750 ms context found all three, increasing latency/retained PCM.
-- This confirms chunk-partition invariance alone does not establish quality preservation. Keep streaming output experimental and do not migrate integrated review or increase limits until a validated stable-threshold method is established.
+- Synthetic quality probe initially found a concrete sensitivity regression: whole-record analysis found three events after a loud onset; 0.5 s blocks with 100 ms context found only one. v0.35 removes the identified artificial edge-normalization cause on these fixtures; broader parity remains open.
+- Chunk-partition invariance alone does not establish quality preservation. Keep streaming output experimental and do not migrate integrated review or increase limits until a validated stable-threshold method is established.
 - Focused metadata/partition-invariance test: passed. Cumulative base-only suite: 154 passed, 0 skipped. Full explicit allowlist: 190 tests, 10 import errors because Torch is unavailable, 180 remaining passed, 0 skipped.
 
 # NativeEar v0.33 progress

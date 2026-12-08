@@ -168,6 +168,19 @@ class R0Safety(unittest.TestCase):
         self.assertLessEqual(resources["peak_buffered_pcm_bytes"],(block+2*context+size)*4)
         self.assertEqual(resources["buffered_pcm_bytes"],context*4)
 
+    def test_chunked_attack_keeps_quiet_event_after_loud_event(self):
+        sr=16000;n=sr*2;t=np.arange(n)/sr;x=np.zeros(n,dtype=np.float32)
+        for onset,amplitude,frequency in ((.37,.8,220),(.92,.08,880),(1.45,.2,440)):
+            index=round(onset*sr)
+            x[index:]+=amplitude*np.sin(2*np.pi*frequency*t[:n-index])
+        analyzer=ChunkedSpectralAttackAnalyzer(sr,"quiet-after-loud",block_samples=sr//2,context_samples=sr//10)
+        reports=[]
+        for start in range(0,n,777):
+            reports.extend(analyzer.feed(PCMChunk(x[start:start+777,None],sr,start,stream_id="quiet-after-loud")))
+        reports.extend(analyzer.finish())
+        candidates=sorted(r["stream_block_start_sample"]/sr+time for r in reports for time in r["candidates_s"])
+        self.assertTrue(any(abs(candidate-.92)<.02 for candidate in candidates))
+
     def test_decoded_attack_reports_ignore_decoder_read_size(self):
         sr=16000;t=np.arange(sr*1.35)/sr;x=np.zeros(len(t),dtype=np.float32)
         active=t>=.37;x[active]=.3*np.sin(2*np.pi*440*(t[active]-.37))
