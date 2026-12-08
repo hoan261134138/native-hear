@@ -13,10 +13,35 @@ class GraphChecks(unittest.TestCase):
     def test_dependency_reuse_and_lazy(self):
         g=Graph().add('a',(),lambda:2).add('b',('a',),lambda x:x+1).add('c',('a','b'),lambda x,y:x+y).add('unused',(),lambda:1/0)
         self.assertEqual(g.get('c'),5);self.assertEqual(g.report()['not_requested'],['unused']);self.assertEqual(g.hits,1)
+        self.assertNotIn('released_stages',g.report())
     def test_missing_and_cycle(self):
         g=Graph().add('a',('b',),lambda x:x);self.assertRaises(ValueError,g.get,'a');g.add('b',('a',),lambda x:x);self.assertRaises(ValueError,g.get,'a')
     def test_failure_not_cached(self):
         g=Graph().add('bad',(),lambda:1/0);self.assertRaises(ZeroDivisionError,g.get,'bad');self.assertEqual(g.report()['executed'],[])
+    def test_explicit_run_releases_after_last_consumer(self):
+        source=np.arange(128,dtype=np.float32)
+        g=(Graph().add('pcm',(),lambda:source)
+           .add('left',('pcm',),lambda x:x+1)
+           .add('right',('pcm',),lambda x:x+2)
+           .add('mix',('left','right'),lambda a,b:a+b))
+        np.testing.assert_array_equal(g.run('mix')['mix'],source*2+3)
+        self.assertEqual(set(g._values),{'mix'})
+        self.assertEqual(set(g.report()['released_stages']),{'pcm','left','right'})
+        self.assertEqual(g.report()['currently_retained_stages'],['mix'])
+    def test_explicit_run_retains_requested_shared_output(self):
+        source=np.arange(8,dtype=np.float32)
+        g=Graph().add('pcm',(),lambda:source).add('view',('pcm',),lambda x:x[::2])
+        result=g.run('view',retain=('pcm',))
+        np.testing.assert_array_equal(result['view'],source[::2])
+        self.assertEqual(set(g._values),{'pcm','view'})
+    def test_explicit_run_handles_previously_cached_stages(self):
+        source=np.arange(8,dtype=np.float32)
+        g=(Graph().add('pcm',(),lambda:source)
+           .add('left',('pcm',),lambda x:x+1)
+           .add('right',('pcm',),lambda x:x+2))
+        previous=g.get('left')
+        np.testing.assert_array_equal(g.run('right')['right'],source+2)
+        np.testing.assert_array_equal(g.get('left'),previous)
     def test_graph_report_deduplicates_nested_numpy_views(self):
         payload=np.arange(100,dtype=np.float32).tobytes()
         g=Graph().add('pcm',(),lambda:np.frombuffer(payload,dtype=np.float32))
@@ -64,7 +89,10 @@ class GraphChecks(unittest.TestCase):
             scope=Scope([p])
             baseline=review(scope,'tone.wav')
             with_phase=review(scope,'tone.wav',include_complex_evidence=True)
+            with_prcs=review(scope,'tone.wav',include_prcs_evidence=True)
             self.assertNotIn('complex_onset_evidence',baseline)
+            self.assertNotIn('prcs_evidence',baseline)
+            self.assertNotIn('prcs_evidence',baseline['capability_profile'])
             self.assertEqual(
                 with_phase['capability_profile']['complex_onset_evidence'],
                 'executed',
@@ -79,6 +107,16 @@ class GraphChecks(unittest.TestCase):
                 with_phase['observations']['unclassified_attacks_s'],
             )
             json.dumps(with_phase,allow_nan=False)
+            self.assertEqual(
+                with_prcs['capability_profile']['prcs_evidence'],
+                'executed',
+            )
+            self.assertTrue(with_prcs['prcs_evidence']['summary_only'])
+            self.assertEqual(
+                with_prcs['prcs_evidence']['sample_rate'],
+                sr,
+            )
+            json.dumps(with_prcs,allow_nan=False)
 
 class SharedMono(unittest.TestCase):
     def test_exact_frontends(self):

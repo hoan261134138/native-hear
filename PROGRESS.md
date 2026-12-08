@@ -1,5 +1,17 @@
 # NativeEar v0.40 development progress (unreleased)
 
+## NE-BRAIN v1.1 development branch — source-only engineering slice
+
+- Current local branch: `copilot/ne-brain-v1.1`, based on `c08065ce4102a4ffe41c322538228d4fa27112a0`; no commit or remote push. The v0.40/v0.41 work below is preserved.
+- Added `prcs_v11.py`: bounded native-rate 8/24/64 ms complex STFT, ERB energy, mathematically signed time/frequency reassignment, complex phase residual, per-frame boundary support, electrical interchannel evidence, and a 705-channel same-grid packing adapter. The report summary is exposed opt-in via `review_integrated(..., include_prcs_evidence=True)` and the corresponding MCP argument; default output and analysis are unchanged. Synthetic tests validate impulse timing, a 1013.3 Hz off-bin sinusoid, silence, antiphase stereo, and JSON-safe compact summary. It is not a semantic classifier.
+- Added `ne_brain_v11.py`: configurable untrained dual-rate/slot-graph source, optional raw-waveform branch, causal/offline contracts, predictive/masked/anti-collapse/contrastive/relational objective definitions, uncertainty, corrected `{1,2,4,6}` router, and latent residual recomputation. No learned capability is claimed.
+- Added `experience_memory_v11.py`, `rhythm_v12.py`, `cpules_v11.py`, and `learning_contracts_v11.py`: verified-prototype-only reversible per-user memory with actual serialized-size accounting; norm-preserving Hadamard transform (not a QJL estimator); exact von Mises product fusion and explicitly approximate moment-matched process propagation; a constrained deterministic editing dry-run solver; and fail-closed rights/teacher/learning contracts.
+- `graph_v19.py` now has opt-in `Graph.run()` last-consumer release. Existing `get()` behavior is retained; root and explicitly retained outputs survive. This releases Python references but is not a process/native-memory cap.
+- One-second two-channel frontend smoke on the available Linux host: 0.71 s at 16 kHz, 1.21 s at 48 kHz, 1.80 s at 96 kHz. This is below real-time at the higher rates and not a target Ryzen measurement; optimize only after preserving numerical quality.
+- Optional CPU PyTorch forward validation was attempted through the existing `setup.ps1` CPU-wheel index but failed because the package host could not resolve. No alternate source was used. No training, fitting, optimizer steps, checkpoints/data acquisition, CapCut project access/edit, commit, or push.
+- Required attachments not found: `NativeEar-ChatGPT-Session-Handoff-2026-12-08.md`, `nativeear_research_handoff.json`, `nativeear_handoff_addendum_2.json`, `capcut edits training.json`, `nativeear_capcut_specialization_data_addendum_v4.json`, `extreme_compression_master_handoff_2026(1).json`, and `START_HERE.md`. The available `NativeEar_Maximum_Intelligence_Architecture.md` was reviewed. Full scope and limitations: `docs/NE_BRAIN_V11_AUDIT.md`.
+- Focused tests: 31 passed, 1 skipped because optional PyTorch is unavailable. Cumulative `.venv/bin/python verify_no_training.py --base-only`: 197 passed, 5 skipped (four FFmpeg-dependent plus one PyTorch-only causal test).
+
 ## v0.40 verified source-only batch
 
 - `PCMChunk` now reuses a C-contiguous ndarray only when its full backing chain is read-only and ultimately owned by immutable `bytes`. Mutable, non-contiguous, and ambiguous inputs retain the original independent byte-backed copy. No PCM values, dtype, sample coordinates, coverage, or API behavior changed.

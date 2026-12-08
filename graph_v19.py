@@ -36,6 +36,7 @@ class Stage:
 class Graph:
     def __init__(self):
         self._stages={};self._values={};self._running=set();self.timings={};self.hits=0
+        self._executed=[];self._released=[];self._run_called=False
     def add(self,name,deps,fn):
         if not isinstance(name,str) or not name or name in self._stages or len(self._stages)>=64:raise ValueError('invalid or duplicate stage')
         self._stages[name]=Stage(tuple(deps),fn)
@@ -47,8 +48,52 @@ class Graph:
         self._running.add(name)
         try:
             stage=self._stages[name];args=[self.get(d) for d in stage.dependencies];t=time.perf_counter()
-            value=stage.function(*args);self.timings[name]=time.perf_counter()-t;self._values[name]=value;return value
+            value=stage.function(*args);self.timings[name]=time.perf_counter()-t;self._values[name]=value
+            if name not in self._executed:self._executed.append(name)
+            return value
         finally:self._running.remove(name)
+    def run(self,names,*,retain=()):
+        """Evaluate requested roots and reclaim intermediates after their last consumer.
+
+        ``get`` intentionally keeps its historical retain-everything behavior.
+        This opt-in path retains roots and explicit ``retain`` stages only.
+        """
+        roots=(names,) if isinstance(names,str) else tuple(names)
+        retained=set(retain)
+        if not roots or any(not isinstance(n,str) or not n for n in roots):
+            raise ValueError('at least one named output is required')
+        if len(set(roots))!=len(roots) or not retained.issubset(self._stages):
+            raise ValueError('duplicate roots or unknown retained stage')
+        protected=set(roots)|retained
+        needed=set();visiting=set();order=[]
+        def visit(name):
+            if name in visiting:raise ValueError('dependency cycle: '+name)
+            if name in needed:return
+            if name not in self._stages:raise ValueError('missing dependency: '+name)
+            visiting.add(name)
+            for dependency in self._stages[name].dependencies:visit(dependency)
+            visiting.remove(name);needed.add(name);order.append(name)
+        for root in roots:visit(root)
+        for name in retained:visit(name)
+        self._run_called=True
+        remaining={name:0 for name in needed}
+        for name in needed:
+            if name in self._values:continue
+            for dependency in self._stages[name].dependencies:
+                remaining[dependency]+=1
+        for name in order:
+            if name not in self._values:
+                stage=self._stages[name]
+                args=[self._values[dependency] for dependency in stage.dependencies]
+                started=time.perf_counter();value=stage.function(*args)
+                self.timings[name]=time.perf_counter()-started
+                self._values[name]=value
+                if name not in self._executed:self._executed.append(name)
+                for dependency in stage.dependencies:
+                    remaining[dependency]-=1
+                    if remaining[dependency]==0 and dependency not in protected and dependency in self._values:
+                        del self._values[dependency];self._released.append(dependency)
+        return {name:self._values[name] for name in roots}
     def report(self):
         stage_allocations={};opaque={}
         retained={}
@@ -56,7 +101,10 @@ class Graph:
             arrays,unknown=_numpy_allocations(value);stage_allocations[name]=sum(arrays.values())
             opaque[name]=sorted(unknown)
             retained.update(arrays)
-        return {'executed':list(self._values),'not_requested':sorted(set(self._stages)-self._values.keys()),'dependencies':{k:list(v.dependencies) for k,v in self._stages.items()},'stage_wall_seconds':dict(self.timings),'reuse_hits':self.hits,'retained_numpy_bytes':sum(retained.values()),'retained_numpy_allocations':len(retained),'numpy_bytes_by_stage':stage_allocations,'opaque_value_types_by_stage':opaque}
+        report={'executed':list(self._executed),'not_requested':sorted(set(self._stages)-set(self._executed)),'dependencies':{k:list(v.dependencies) for k,v in self._stages.items()},'stage_wall_seconds':dict(self.timings),'reuse_hits':self.hits,'retained_numpy_bytes':sum(retained.values()),'retained_numpy_allocations':len(retained),'numpy_bytes_by_stage':stage_allocations,'opaque_value_types_by_stage':opaque}
+        if self._run_called:
+            report.update({'released_stages':list(self._released),'currently_retained_stages':list(self._values),'note':'Memory figures count retained NumPy backing allocations only; not peak RSS or temporary/native allocations.'})
+        return report
 
 class TransformCache:
     """Only reuse a named, explicitly versioned pure transform of immutable PCM.

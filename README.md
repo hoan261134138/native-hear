@@ -251,3 +251,7 @@ Request-local dependency graph, exact shared mono preprocessing for four fronten
 ### v0.20 — Windows runtime gates
 See [N7 part 1 engineering report](docs/ENGINEERING_V20.md). The optional render extent preflight rejects incomplete audio coverage rather than interpreting it as silence. Standalone Windows WASAPI hardware probe passed; the complete package remains undeployed. No training performed.
 Final non-training verification: 172/172 selected checks passed.
+
+## NE-BRAIN v1.1 development — source-only, unreleased
+
+The local `copilot/ne-brain-v1.1` branch adds a bounded native-rate, multiscale complex-STFT/reassignment frontend exposed as opt-in compact evidence in integrated review; configurable untrained dual-rate/slot-graph model source and objective contracts; reversible user-verified acoustic prototype memory; circular-phase math; a constrained editing utility dry-run solver; and opt-in graph last-consumer reclamation. These components are experimental source, not a trained acoustic intelligence system. Optional PyTorch forward validation could not run because the CPU wheel host was unreachable. The frontend passed numerical impulse/off-bin-tone fixtures but is CPU-expensive on the available host. No training, weights/data acquisition, CapCut project edits, commits, or remote pushes occurred. Existing review behavior and duration limits remain unchanged. See [the full audit](docs/NE_BRAIN_V11_AUDIT.md) and [upstream research notes](UPSTREAM_SOURCES.md).
