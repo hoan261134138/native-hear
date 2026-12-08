@@ -1,3 +1,14 @@
+# NativeEar v0.36 progress
+
+## v0.36 verified batch
+
+- Added opt-in global whole-record statistics to `ChunkedSpectralAttackAnalyzer`: fixed blocks retain only the three low-rate raw novelty tracks, assign each frame to exactly one core interval, and normalize/classify once at EOF. The bounded PCM queue is still pruned to context; retained feature payload grows linearly with duration. A two-second 16 kHz mono run retained 9,624 feature-payload bytes and 12,800 PCM bytes at finish.
+- `iter_spectral_attack_reports(..., whole_record_statistics=True)` now emits one EOF-delayed global report; its default remains incremental fixed-block reports for latency/backward compatibility. The fixed-block default still does not establish whole-record parity.
+- Whole-record statistics use stream-relative sample indices, check frame ownership and continuity, and match direct `spectral_attacks_v21` within 1e-12 numeric tolerance across 60 synthetic combinations of six sample rates (8–96 kHz), ten clip lengths (80 ms–1.27 s), arbitrary decoder partitions and non-hop-aligned absolute origins. This establishes only deterministic DSP parity on those fixtures, not semantic hearing or broad real-audio accuracy.
+- Focused safety suite: 29 passed. Cumulative base-only suite: 157 passed, 0 skipped. Full explicit allowlist: 193 tests, 10 import errors because Torch is unavailable, 183 remaining passed, 0 skipped. Training and model/data downloads were not performed.
+- Seven Linux runs, 2-second 16 kHz mono WAV, 257-frame decoder reads, 0.5-second blocks and 100 ms context, global-statistics mode: p50 43.355 ms / p95 46.898 ms; median Python-traced peak 4,666,929 bytes; peak internally queued PCM 90,664 bytes, final PCM queue 12,800 bytes, and retained feature payload 9,624 bytes. Not process RSS or Windows-target performance.
+- The 20-second integrated-review cap and full-array downstream review remain unchanged. Global mode delays its single report until EOF; streaming seam quality on real recordings, integrated event stages, Torch checks and Windows/Ryzen validation remain open.
+
 # NativeEar v0.35 progress
 
 ## v0.35 verified batch

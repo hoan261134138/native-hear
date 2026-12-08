@@ -20,6 +20,17 @@ from render_coverage_v20 import assess_extent
 
 
 class R0Safety(unittest.TestCase):
+    def assert_detector_matches_whole_record(self, actual, expected):
+        np.testing.assert_allclose(actual["candidates_s"],expected["candidates_s"],rtol=0,atol=1e-12)
+        self.assertEqual(len(actual["boundary_candidates"]),len(expected["boundary_candidates"]))
+        for actual_row,expected_row in zip(actual["boundary_candidates"],expected["boundary_candidates"]):
+            self.assertEqual(actual_row["side"],expected_row["side"])
+            self.assertEqual(actual_row["status"],expected_row["status"])
+            self.assertAlmostEqual(actual_row["time_s"],expected_row["time_s"],places=12)
+            np.testing.assert_allclose(actual_row["timing_interval_s"],expected_row["timing_interval_s"],rtol=0,atol=1e-12)
+        np.testing.assert_allclose(actual["times_s"],expected["times_s"],rtol=0,atol=1e-12)
+        np.testing.assert_allclose(actual["novelty"],expected["novelty"],rtol=0,atol=1e-12)
+
     def test_short_features_and_invalid_pcm_contracts(self):
         f = features([0.3], 48000)
         self.assertEqual(f.shape, (40,))
@@ -188,14 +199,72 @@ class R0Safety(unittest.TestCase):
             path=Path(directory)/"chunked.wav"
             wavfile.write(path,sr,x)
             settings=dict(max_seconds=2,block_samples=sr//2,context_samples=sr//10)
-            small=list(iter_spectral_attack_reports(path,chunk_frames=257,**settings))
-            large=list(iter_spectral_attack_reports(path,chunk_frames=4096,**settings))
+            fixed=list(iter_spectral_attack_reports(path,chunk_frames=257,**settings))
+            global_settings={**settings,"whole_record_statistics":True}
+            small=list(iter_spectral_attack_reports(path,chunk_frames=257,**global_settings))
+            large=list(iter_spectral_attack_reports(path,chunk_frames=4096,**global_settings))
+            decoded,decoded_sr=decode_media(path,max_seconds=2)
+        expected=spectral_attacks_v21(decoded,decoded_sr)
+        self.assertGreater(len(fixed),1)
+        self.assertTrue(all(not report["whole_record_parity_verified"] for report in fixed))
+        self.assertEqual(len(small),1)
+        self.assertEqual(len(large),1)
         self.assertEqual(len(small),len(large))
         for a,b in zip(small,large):
             self.assertEqual(a["candidates_s"],b["candidates_s"])
             self.assertEqual(a["boundary_candidates"],b["boundary_candidates"])
             np.testing.assert_array_equal(a["times_s"],b["times_s"])
             np.testing.assert_array_equal(a["novelty"],b["novelty"])
+            self.assertTrue(a["whole_record_parity_verified"])
+            self.assert_detector_matches_whole_record(a,expected)
+
+    def test_global_stream_statistics_match_whole_detector_at_native_rates(self):
+        for sr in (8000,44100,48000):
+            count=round(sr*1.27);t=np.arange(count)/sr;x=np.zeros(count,dtype=np.float32)
+            for onset,amplitude,frequency in ((.23,.4,330),(.71,.07,990)):
+                index=round(onset*sr);x[index:]+=amplitude*np.sin(2*np.pi*frequency*t[:count-index])
+            expected=spectral_attacks_v21(x,sr)
+            analyzer=ChunkedSpectralAttackAnalyzer(
+                sr,"global-grid",block_samples=round(sr*.4),context_samples=round(sr*.1),
+                whole_record_statistics=True,
+            )
+            origin=round(sr*.013)
+            reports=[]
+            for start in range(0,count,round(sr*.019)):
+                end=min(count,start+round(sr*.019))
+                reports.extend(analyzer.feed(PCMChunk(x[start:end,None],sr,origin+start,stream_id="global-grid")))
+            reports.extend(analyzer.finish())
+            self.assertEqual(len(reports),1)
+            actual=reports[0]
+            self.assertTrue(actual["whole_record_parity_verified"])
+            self.assert_detector_matches_whole_record(actual,expected)
+            resources=analyzer.resource_report()
+            self.assertLessEqual(resources["buffered_pcm_samples"],analyzer.context_samples)
+            self.assertGreater(resources["global_feature_frames"],0)
+            self.assertGreater(resources["global_feature_state_bytes"],0)
+
+    def test_global_stream_statistics_cover_short_and_partial_blocks(self):
+        for sr in (8000,44100):
+            for duration in (.08,.399,.4,.401,.801):
+                count=round(sr*duration);x=np.zeros(count,dtype=np.float32)
+                for onset in (.02,min(.39,duration-.03)):
+                    index=round(sr*onset);x[index:]+=.2*np.sin(
+                        2*np.pi*440*np.arange(count-index,dtype=np.float64)/sr
+                    ).astype(np.float32)
+                expected=spectral_attacks_v21(x,sr)
+                analyzer=ChunkedSpectralAttackAnalyzer(
+                    sr,"edge-grid",block_samples=round(sr*.4),context_samples=round(sr*.1),
+                    whole_record_statistics=True,
+                )
+                origin=round(sr*.013);reports=[]
+                for start in range(0,count,round(sr*.037)):
+                    end=min(count,start+round(sr*.037))
+                    reports.extend(analyzer.feed(PCMChunk(
+                        x[start:end,None],sr,origin+start,stream_id="edge-grid"
+                    )))
+                reports.extend(analyzer.finish())
+                self.assertEqual(len(reports),1)
+                self.assert_detector_matches_whole_record(reports[0],expected)
 
     def test_short_pre_roll_does_not_confirm_events_inside_missing_window(self):
         sr=48000;stream_id='short-pre-roll'

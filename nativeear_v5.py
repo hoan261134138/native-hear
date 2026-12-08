@@ -188,14 +188,15 @@ def iter_decode_media(path,max_seconds=MAX_SECONDS,*,chunk_frames=DECODE_CHUNK_F
             if process is not None and process.poll() is None:
                 process.kill();process.wait()
 
-def iter_spectral_attack_reports(path,max_seconds=MAX_SECONDS,*,chunk_frames=DECODE_CHUNK_FRAMES,block_samples=None,context_samples=None):
-    """Decode bounded PCM chunks and yield fixed-block spectral attack reports."""
+def iter_spectral_attack_reports(path,max_seconds=MAX_SECONDS,*,chunk_frames=DECODE_CHUNK_FRAMES,block_samples=None,context_samples=None,whole_record_statistics=False):
+    """Decode bounded PCM; opt into one globally normalized report delayed until EOF."""
     analyzer=None
     for chunk in iter_decode_media(path,max_seconds,chunk_frames=chunk_frames):
         if analyzer is None:
             analyzer=ChunkedSpectralAttackAnalyzer(
                 chunk.sample_rate,chunk.stream_id,
                 block_samples=block_samples,context_samples=context_samples,
+                whole_record_statistics=whole_record_statistics,
             )
         yield from analyzer.feed(chunk)
     if analyzer is None:

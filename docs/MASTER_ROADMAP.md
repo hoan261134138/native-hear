@@ -133,3 +133,7 @@ Streaming reports now machine-mark whole-record parity as unverified. A syntheti
 ## v0.35 — exclude padded context edges from novelty scale
 
 Per-window STFT startup padding was contaminating the maximum used to normalize novelty and suppressed weak interior events in short blocks. The detector now zeros the first difference and excludes half-window edge frames from normalization. The prior 0.5-second-block loud/quiet fixture and a repeated-onset fixture now match whole-record candidate times. This is a targeted synthetic fix; global threshold stability, broader whole-record parity and integrated review migration remain open. See `ENGINEERING_V35.md`.
+
+## v0.36 — opt-in global whole-record statistics
+
+The attack iterator preserves incremental fixed-block reports by default and adds `whole_record_statistics=True` for a single globally normalized report at EOF. This mode retains three low-rate novelty tracks, not the full waveform; feature state is duration-proportional, while PCM remains bounded to context. Stream-relative frame ownership is checked and direct-detector numerical parity passed a 60-case synthetic rate/duration/chunk/origin sweep at 1e-12 tolerance. This is DSP regression evidence, not semantic or broad real-audio validation. The default fixed-block mode remains non-equivalent across block seams, and downstream full review remains array-based with the 20-second cap. See `ENGINEERING_V36.md`.

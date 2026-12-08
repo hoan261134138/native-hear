@@ -74,7 +74,59 @@ def spectral_attacks_v20(x,sr):
     candidates=[float(grid[i]) for i in peaks-1 if 0<=i<len(grid) and grid[i]<len(x)/sr]
     return {'detector_version':'v0.20','candidates_s':candidates,'times_s':grid,'novelty':novelty,'resolution_s':hop/sr,'warning':'Legacy centered-window candidates; boundary and physical-contact uncertainty remain unclassified.'}
 
-def spectral_attacks_v21(x,sr=None,pre_roll=None,post_roll=None):
+def _spectral_raw_tracks(combined,sr):
+    hop=max(1,round(sr*.005));tracks=[]
+    for seconds in (.012,.032,.08):
+        n=min(len(combined),max(16,round(sr*seconds)));step=min(n,hop)
+        _,times,z=signal.stft(combined.T,fs=sr,nperseg=n,noverlap=n-step,boundary='zeros',padded=True,axis=-1)
+        magnitude=np.sqrt(np.mean(np.abs(z)**2,axis=0));log_magnitude=np.log1p(magnitude*1000)
+        novelty=np.maximum(0,np.diff(log_magnitude,axis=1,prepend=log_magnitude[:,:1])).mean(0)
+        edge_frames=max(1,(n+2*step-1)//(2*step))
+        if len(novelty)>2*edge_frames:
+            novelty[:edge_frames]=0;novelty[-edge_frames:]=0
+        tracks.append((times,novelty))
+    return tracks
+
+def _normalize_spectral_tracks(tracks):
+    grid=tracks[0][0]
+    normalized=[np.interp(grid,t,values/max(values.max(),1e-12)) for t,values in tracks]
+    return grid,np.mean(normalized,axis=0)
+
+def _classify_spectral_candidates(grid,novelty,sr,duration_s,pre_roll_samples,left_unobserved_samples,post_roll_samples):
+    hop=max(1,round(sr*.005));med=np.median(novelty);threshold=max(.13,med+4*np.median(abs(novelty-med)))
+    peaks,_=signal.find_peaks(np.r_[0,novelty,0],height=threshold,distance=max(1,round(.045*sr/hop)))
+    candidates=[];boundary_candidates=[];support_s=.04
+    for index in peaks-1:
+        if not 0<=index<len(grid):continue
+        time_s=float(grid[index])
+        if time_s<0:
+            if pre_roll_samples and time_s>=-support_s:
+                boundary_candidates.append({'side':'left','status':'boundary_censored_candidate','time_s':0.0,'timing_interval_s':[max(-support_s,time_s-support_s),min(0.0,time_s+support_s)]})
+            continue
+        if time_s>=duration_s:continue
+        if time_s<left_unobserved_samples/sr:
+            boundary_candidates.append({'side':'left','status':'boundary_censored_candidate','time_s':time_s,'timing_interval_s':[0.,min(duration_s,max(support_s,time_s+support_s))]})
+            continue
+        if duration_s-time_s+post_roll_samples/sr<=support_s:
+            boundary_candidates.append({'side':'right','status':'boundary_censored_candidate','time_s':time_s,'timing_interval_s':[max(0.0,time_s-support_s),min(duration_s,time_s+support_s)]})
+            continue
+        candidates.append(time_s)
+    return candidates,boundary_candidates
+
+def _spectral_attack_report(grid,novelty,sr,duration_samples,pre_roll_samples,required_pre_roll_samples,left_unobserved_samples,frame_grid_origin_sample,post_roll_samples):
+    duration_s=duration_samples/sr;hop=max(1,round(sr*.005))
+    candidates,boundary_candidates=_classify_spectral_candidates(
+        grid,novelty,sr,duration_s,pre_roll_samples,left_unobserved_samples,post_roll_samples
+    )
+    sufficient_context=pre_roll_samples>=required_pre_roll_samples
+    boundary_status=('contiguous_pre_roll' if sufficient_context else
+                     'insufficient_pre_roll' if pre_roll_samples else 'left_context_unobserved')
+    support_samples=round(.04*sr)
+    right_boundary_status=('contiguous_post_roll' if post_roll_samples>=support_samples else
+                           'insufficient_post_roll' if post_roll_samples else 'right_context_unobserved')
+    return {'detector_version':'v0.21','candidates_s':candidates,'boundary_candidates':boundary_candidates,'times_s':grid,'novelty':novelty,'resolution_s':hop/sr,'boundary_status':boundary_status,'left_boundary_uncertain':not sufficient_context,'pre_roll_samples':pre_roll_samples,'required_pre_roll_samples':required_pre_roll_samples,'left_unobserved_support_s':left_unobserved_samples/sr,'frame_grid_origin_sample':frame_grid_origin_sample,'frame_grid_hop_samples':hop,'post_roll_samples':post_roll_samples,'right_boundary_status':right_boundary_status,'analysis_padding':'zero_extension_for_centered_windows','warning':'Spectral attack candidates; centered windows can precede physical contact. Pre/post-roll continuity is based on decoder stream identity and sample indexes; edge candidates remain censored, not confirmed physical onsets.'}
+
+def spectral_attacks_v21(x,sr=None,pre_roll=None,post_roll=None,*,_include_raw_tracks=False):
     """Boundary-aware v0.21 attack detector.
 
     A signal beginning at sample zero has no observed pre-roll, so it cannot
@@ -125,54 +177,22 @@ def spectral_attacks_v21(x,sr=None,pre_roll=None,post_roll=None):
     if grid_padding:
         combined=np.concatenate((np.zeros((grid_padding,x.shape[1])),combined),axis=0)
     analysis_offset=offset+grid_padding
-    tracks=[]
-    for seconds in (.012,.032,.08):
-        n=min(len(combined),max(16,round(sr*seconds))); step=min(n,hop)
-        _,t,z=signal.stft(combined.T,fs=sr,nperseg=n,noverlap=n-step,boundary='zeros',padded=True,axis=-1)
-        m=np.sqrt(np.mean(np.abs(z)**2,axis=0)); log=np.log1p(m*1000)
-        d=np.maximum(0,np.diff(log,axis=1,prepend=log[:,:1])).mean(0)
-        edge_frames=max(1,(n+2*step-1)//(2*step))
-        if len(d)>2*edge_frames:
-            scale=d[edge_frames:-edge_frames].max()
-            d[:edge_frames]=0;d[-edge_frames:]=0
-        else:
-            scale=d.max()
-        d=d/max(scale,1e-12);tracks.append((t,d))
-    grid=tracks[0][0]; novelty=np.mean([np.interp(grid,t,d) for t,d in tracks],axis=0)
-    med=np.median(novelty); threshold=max(.13,med+4*np.median(abs(novelty-med)))
-    peaks,_=signal.find_peaks(np.r_[0,novelty,0],height=threshold,distance=max(1,round(.045*sr/hop)))
-    candidates=[];boundary_candidates=[]
-    support_s=.04
+    raw_tracks=_spectral_raw_tracks(combined,sr)
+    grid,novelty=_normalize_spectral_tracks(raw_tracks)
+    relative_grid=grid-analysis_offset/sr
     longest_window=min(len(combined)-grid_padding,max(16,round(sr*.08)))
     required_pre_roll=max(8,longest_window//2)
     left_unobserved_samples=max(0,required_pre_roll-offset)
-    for i in peaks-1:
-        if 0<=i<len(grid):
-            time_s=float(grid[i]-analysis_offset/sr)
-            if time_s<0:
-                if offset and time_s>=-support_s:
-                    boundary_candidates.append({'side':'left','status':'boundary_censored_candidate','time_s':0.0,'timing_interval_s':[max(-support_s,time_s-support_s),min(0.0,time_s+support_s)]})
-                continue
-            if time_s>=len(x)/sr:continue
-            if time_s<left_unobserved_samples/sr:
-                boundary_candidates.append({'side':'left','status':'boundary_censored_candidate','time_s':time_s,'timing_interval_s':[0.,min(len(x)/sr,max(support_s,time_s+support_s))]})
-                continue
-            if len(x)/sr-time_s+len(post_context)/sr<=support_s:
-                boundary_candidates.append({'side':'right','status':'boundary_censored_candidate','time_s':time_s,'timing_interval_s':[max(0.0,time_s-support_s),min(len(x)/sr,time_s+support_s)]})
-                continue
-            candidates.append(time_s)
-    sufficient_context=offset>=required_pre_roll
-    boundary_status=('contiguous_pre_roll' if sufficient_context else
-                     'insufficient_pre_roll' if offset else 'left_context_unobserved')
-    right_support_samples=round(support_s*sr)
-    right_boundary_status=('contiguous_post_roll' if len(post_context)>=right_support_samples else
-                           'insufficient_post_roll' if len(post_context) else 'right_context_unobserved')
-    return {'detector_version':'v0.21','candidates_s':candidates,'boundary_candidates':boundary_candidates,'times_s':grid-analysis_offset/sr,'novelty':novelty,'resolution_s':hop/sr,'boundary_status':boundary_status,'left_boundary_uncertain':not sufficient_context,'pre_roll_samples':offset,'required_pre_roll_samples':required_pre_roll,'left_unobserved_support_s':left_unobserved_samples/sr,'frame_grid_origin_sample':grid_origin_sample-grid_padding,'frame_grid_hop_samples':hop,'post_roll_samples':len(post_context),'right_boundary_status':right_boundary_status,'analysis_padding':'zero_extension_for_centered_windows','warning':'Spectral attack candidates; centered windows can precede physical contact. Pre/post-roll continuity is based on decoder stream identity and sample indexes; edge candidates remain censored, not confirmed physical onsets.'}
+    report=_spectral_attack_report(relative_grid,novelty,sr,len(x),offset,required_pre_roll,left_unobserved_samples,grid_origin_sample-grid_padding,len(post_context))
+    if _include_raw_tracks:
+        report['_raw_track_times_s']=[times-analysis_offset/sr for times,_ in raw_tracks]
+        report['_raw_novelty_tracks']=[values for _,values in raw_tracks]
+    return report
 
 
 class ChunkedSpectralAttackAnalyzer:
-    """Analyze fixed sample-anchored blocks independent of decoder chunk splits."""
-    def __init__(self,sample_rate,stream_id,*,block_samples=None,context_samples=None):
+    """Analyze fixed blocks; optional global statistics retain low-rate features until EOF."""
+    def __init__(self,sample_rate,stream_id,*,block_samples=None,context_samples=None,whole_record_statistics=False):
         if type(sample_rate) is not int or not 1<=sample_rate<=768000:
             raise ValueError('sample rate must be a positive integer')
         if not isinstance(stream_id,str) or not stream_id:
@@ -180,19 +200,24 @@ class ChunkedSpectralAttackAnalyzer:
         minimum_context=max(1,round(sample_rate*.04))
         if block_samples is None:block_samples=sample_rate
         if context_samples is None:context_samples=round(sample_rate*.1)
-        if type(block_samples) is not int or block_samples<1:
-            raise ValueError('block_samples must be a positive integer')
+        if type(block_samples) is not int or block_samples<round(sample_rate*.08):
+            raise ValueError('block_samples must cover the longest spectral window')
         if type(context_samples) is not int or not minimum_context<=context_samples<=5*sample_rate:
             raise ValueError('context_samples must cover detector support and be at most five seconds')
+        if type(whole_record_statistics) is not bool:
+            raise ValueError('whole_record_statistics must be bool')
         self.sample_rate=sample_rate;self.stream_id=stream_id
         self.block_samples=block_samples;self.context_samples=context_samples
         self._chunks=[];self._origin=None;self._next_sample=None;self._end_sample=None
         self._channels=None;self._dtype=None;self._finished=False;self._peak_buffered_bytes=0
+        self.whole_record_statistics=whole_record_statistics
+        self._feature_tracks=[];self._feature_frame_count=0;self._feature_next_sample=None
 
     def resource_report(self):
         buffered_bytes=sum(chunk.samples.nbytes for chunk in self._chunks)
         buffered_samples=sum(len(chunk.samples) for chunk in self._chunks)
-        return {'buffered_pcm_bytes':buffered_bytes,'buffered_pcm_samples':buffered_samples,'peak_buffered_pcm_bytes':self._peak_buffered_bytes,'block_samples':self.block_samples,'context_samples':self.context_samples,'note':'Counts internal PCM chunks only; excludes caller-owned input and temporary detector working memory.'}
+        feature_bytes=sum(tracks.nbytes for tracks in self._feature_tracks)
+        return {'buffered_pcm_bytes':buffered_bytes,'buffered_pcm_samples':buffered_samples,'peak_buffered_pcm_bytes':self._peak_buffered_bytes,'global_feature_state_bytes':feature_bytes,'global_feature_frames':self._feature_frame_count,'block_samples':self.block_samples,'context_samples':self.context_samples,'whole_record_statistics':self.whole_record_statistics,'note':'Counts retained internal PCM and feature-array payloads; excludes Python object overhead, caller-owned input and temporary detector working memory.'}
 
     def _extract(self,start,end):
         if start<self._origin or end>self._end_sample or end<=start:
@@ -221,12 +246,44 @@ class ChunkedSpectralAttackAnalyzer:
 
     def _analyze(self,end_sample,with_post_roll):
         start=self._next_sample
-        target=PCMChunk(self._extract(start,end_sample),self.sample_rate,start,stream_id=self.stream_id)
+        local_start=start-self._origin
+        target=PCMChunk(self._extract(start,end_sample),self.sample_rate,local_start,stream_id=self.stream_id)
         pre_start=max(self._origin,start-self.context_samples)
-        pre=PCMChunk(self._extract(pre_start,start),self.sample_rate,pre_start,stream_id=self.stream_id) if pre_start<start else None
+        pre=PCMChunk(self._extract(pre_start,start),self.sample_rate,pre_start-self._origin,stream_id=self.stream_id) if pre_start<start else None
         post_end=end_sample+self.context_samples if with_post_roll else end_sample
-        post=PCMChunk(self._extract(end_sample,post_end),self.sample_rate,end_sample,stream_id=self.stream_id) if with_post_roll else None
-        report=spectral_attacks_v21(target,pre_roll=pre,post_roll=post)
+        post=PCMChunk(self._extract(end_sample,post_end),self.sample_rate,end_sample-self._origin,stream_id=self.stream_id) if with_post_roll else None
+        report=spectral_attacks_v21(target,pre_roll=pre,post_roll=post,_include_raw_tracks=self.whole_record_statistics)
+        if self.whole_record_statistics:
+            track_times=report.pop('_raw_track_times_s')
+            raw_tracks=report.pop('_raw_novelty_tracks')
+            base_times=track_times[0]
+            base_grid=np.rint(base_times*self.sample_rate).astype(np.int64)
+            if any(
+                len(times)!=len(base_grid)
+                or not np.array_equal(np.rint(times*self.sample_rate).astype(np.int64),base_grid)
+                for times in track_times[1:]
+            ):
+                raise ValueError('stream feature windows do not share a sample grid')
+            relative_start=start-self._origin
+            frame_samples=base_grid+relative_start
+            if start==self._origin:
+                mask=frame_samples<end_sample-self._origin if with_post_roll else np.ones(len(frame_samples),dtype=bool)
+            elif with_post_roll:
+                mask=(frame_samples>=relative_start)&(frame_samples<end_sample-self._origin)
+            else:
+                mask=frame_samples>=relative_start
+            if np.any(mask):
+                owned_samples=frame_samples[mask]
+                hop=max(1,round(self.sample_rate*.005))
+                expected_sample=0 if self._feature_next_sample is None else self._feature_next_sample
+                if owned_samples[0]!=expected_sample or np.any(np.diff(owned_samples)!=hop):
+                    raise ValueError('stream feature ownership has missing, duplicated or out-of-order frames')
+                self._feature_tracks.append(np.stack([values[mask] for values in raw_tracks]))
+                self._feature_frame_count+=len(owned_samples)
+                self._feature_next_sample=int(owned_samples[-1]+hop)
+            self._next_sample=end_sample
+            self._prune()
+            return None
         report['stream_block_start_sample']=start
         report['stream_block_end_sample']=end_sample
         report['stream_blocks_partition_independent']=True
@@ -253,14 +310,49 @@ class ChunkedSpectralAttackAnalyzer:
         self._peak_buffered_bytes=max(self._peak_buffered_bytes,sum(c.samples.nbytes for c in self._chunks))
         reports=[]
         while self._end_sample>=self._next_sample+self.block_samples+self.context_samples:
-            reports.append(self._analyze(self._next_sample+self.block_samples,True))
+            report=self._analyze(self._next_sample+self.block_samples,True)
+            if report is not None:reports.append(report)
         return reports
+
+    def _whole_record_report(self):
+        if not self._feature_tracks:
+            whole=PCMChunk(self._extract(self._origin,self._end_sample),self.sample_rate,self._origin,stream_id=self.stream_id)
+            report=spectral_attacks_v21(whole)
+        else:
+            raw_tracks=np.concatenate(self._feature_tracks,axis=1)
+            hop=max(1,round(self.sample_rate*.005))
+            frame_samples=np.arange(self._feature_frame_count,dtype=np.int64)*hop
+            times=frame_samples/self.sample_rate
+            tracks=[(times,values) for values in raw_tracks]
+            grid,novelty=_normalize_spectral_tracks(tracks)
+            longest_window=min(self._end_sample-self._origin,max(16,round(self.sample_rate*.08)))
+            required_pre_roll=max(8,longest_window//2)
+            report=_spectral_attack_report(
+                grid,novelty,self.sample_rate,self._end_sample-self._origin,0,
+                required_pre_roll,required_pre_roll,
+                0,0,
+            )
+        report.update({
+            'stream_start_sample':self._origin,
+            'stream_end_sample':self._end_sample,
+            'stream_analysis_mode':'global_whole_record_statistics',
+            'stream_blocks_partition_independent':True,
+            'whole_record_parity_verified':True,
+            'warning':report['warning']+' Global novelty normalization is finalized at EOF from bounded frame features; reports are delayed until stream completion.',
+        })
+        return report
 
     def finish(self):
         if self._finished:raise ValueError('analyzer is already finished')
         self._finished=True
-        if self._origin is None or self._next_sample==self._end_sample:return []
-        return [self._analyze(self._end_sample,False)]
+        if self._origin is None:return []
+        if self.whole_record_statistics and self._end_sample-self._origin<round(self.sample_rate*.08):
+            return [self._whole_record_report()]
+        if self._next_sample!=self._end_sample:
+            report=self._analyze(self._end_sample,False)
+            if report is not None:return [report]
+        if self.whole_record_statistics:return [self._whole_record_report()]
+        return []
 
 
 def rhythm_grid(x,sr):
