@@ -1,0 +1,34 @@
+{
+  "environment": {
+    "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "numpy": "2.5.5",
+    "platform": "Linux-6.12.115-adc.6-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "scipy": "1.18.1"
+  },
+  "workload": {
+    "channels": 1,
+    "dtype": "<f8",
+    "duration_s": 20.0,
+    "iterations_per_process": 32,
+    "repetitions": 7,
+    "sample_rate": 16000
+  },
+  "reference_path": {
+    "median_call_ms": 2.018434,
+    "p95_call_ms": 3.533883,
+    "median_cpu_seconds": 0.07128810299999988,
+    "median_rss_hwm_increment_bytes": 10227712,
+    "observations": 224
+  },
+  "optimized_path": {
+    "median_call_ms": 0.594193,
+    "p95_call_ms": 1.57957,
+    "median_cpu_seconds": 0.02252127100000001,
+    "median_rss_hwm_increment_bytes": 5103616,
+    "observations": 224
+  },
+  "median_speedup": 3.3969333196453007,
+  "median_rss_hwm_increment_reduction_bytes": 5124096,
+  "correctness": "Exact output equality checked for every process against the former implementation."
+}

@@ -1,0 +1,223 @@
+{
+  "environment": {
+    "python": "3.12.3",
+    "numpy": "2.5.5",
+    "platform": "Linux-6.12.115-adc.6-x86_64-with-glibc2.39",
+    "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "sample_rate_hz": 16000
+  },
+  "workload": {
+    "independent_patterns": 8,
+    "transformations_per_pattern": 4,
+    "reference_count": 8,
+    "total_queries": 32
+  },
+  "legacy_global_feature_distance_top1_correct": 28,
+  "legacy_global_feature_distance_top1_accuracy": 0.875,
+  "combined_temporal_top1_correct": 32,
+  "combined_temporal_top1_accuracy": 1.0,
+  "added_comparison_latency_ms": {
+    "median": 13.906930500013459,
+    "p95": 14.724268000009033
+  },
+  "cases": [
+    {
+      "target": "pattern_0",
+      "transformation": "gain",
+      "legacy_top1": "pattern_0",
+      "combined_top1": "pattern_0"
+    },
+    {
+      "target": "pattern_0",
+      "transformation": "highpass_speed",
+      "legacy_top1": "pattern_5",
+      "combined_top1": "pattern_0"
+    },
+    {
+      "target": "pattern_0",
+      "transformation": "lowpass",
+      "legacy_top1": "pattern_0",
+      "combined_top1": "pattern_0"
+    },
+    {
+      "target": "pattern_0",
+      "transformation": "reverb_noise",
+      "legacy_top1": "pattern_0",
+      "combined_top1": "pattern_0"
+    },
+    {
+      "target": "pattern_1",
+      "transformation": "gain",
+      "legacy_top1": "pattern_1",
+      "combined_top1": "pattern_1"
+    },
+    {
+      "target": "pattern_1",
+      "transformation": "highpass_speed",
+      "legacy_top1": "pattern_1",
+      "combined_top1": "pattern_1"
+    },
+    {
+      "target": "pattern_1",
+      "transformation": "lowpass",
+      "legacy_top1": "pattern_1",
+      "combined_top1": "pattern_1"
+    },
+    {
+      "target": "pattern_1",
+      "transformation": "reverb_noise",
+      "legacy_top1": "pattern_1",
+      "combined_top1": "pattern_1"
+    },
+    {
+      "target": "pattern_2",
+      "transformation": "gain",
+      "legacy_top1": "pattern_2",
+      "combined_top1": "pattern_2"
+    },
+    {
+      "target": "pattern_2",
+      "transformation": "highpass_speed",
+      "legacy_top1": "pattern_2",
+      "combined_top1": "pattern_2"
+    },
+    {
+      "target": "pattern_2",
+      "transformation": "lowpass",
+      "legacy_top1": "pattern_2",
+      "combined_top1": "pattern_2"
+    },
+    {
+      "target": "pattern_2",
+      "transformation": "reverb_noise",
+      "legacy_top1": "pattern_2",
+      "combined_top1": "pattern_2"
+    },
+    {
+      "target": "pattern_3",
+      "transformation": "gain",
+      "legacy_top1": "pattern_3",
+      "combined_top1": "pattern_3"
+    },
+    {
+      "target": "pattern_3",
+      "transformation": "highpass_speed",
+      "legacy_top1": "pattern_6",
+      "combined_top1": "pattern_3"
+    },
+    {
+      "target": "pattern_3",
+      "transformation": "lowpass",
+      "legacy_top1": "pattern_3",
+      "combined_top1": "pattern_3"
+    },
+    {
+      "target": "pattern_3",
+      "transformation": "reverb_noise",
+      "legacy_top1": "pattern_3",
+      "combined_top1": "pattern_3"
+    },
+    {
+      "target": "pattern_4",
+      "transformation": "gain",
+      "legacy_top1": "pattern_4",
+      "combined_top1": "pattern_4"
+    },
+    {
+      "target": "pattern_4",
+      "transformation": "highpass_speed",
+      "legacy_top1": "pattern_4",
+      "combined_top1": "pattern_4"
+    },
+    {
+      "target": "pattern_4",
+      "transformation": "lowpass",
+      "legacy_top1": "pattern_4",
+      "combined_top1": "pattern_4"
+    },
+    {
+      "target": "pattern_4",
+      "transformation": "reverb_noise",
+      "legacy_top1": "pattern_4",
+      "combined_top1": "pattern_4"
+    },
+    {
+      "target": "pattern_5",
+      "transformation": "gain",
+      "legacy_top1": "pattern_5",
+      "combined_top1": "pattern_5"
+    },
+    {
+      "target": "pattern_5",
+      "transformation": "highpass_speed",
+      "legacy_top1": "pattern_5",
+      "combined_top1": "pattern_5"
+    },
+    {
+      "target": "pattern_5",
+      "transformation": "lowpass",
+      "legacy_top1": "pattern_5",
+      "combined_top1": "pattern_5"
+    },
+    {
+      "target": "pattern_5",
+      "transformation": "reverb_noise",
+      "legacy_top1": "pattern_5",
+      "combined_top1": "pattern_5"
+    },
+    {
+      "target": "pattern_6",
+      "transformation": "gain",
+      "legacy_top1": "pattern_6",
+      "combined_top1": "pattern_6"
+    },
+    {
+      "target": "pattern_6",
+      "transformation": "highpass_speed",
+      "legacy_top1": "pattern_2",
+      "combined_top1": "pattern_6"
+    },
+    {
+      "target": "pattern_6",
+      "transformation": "lowpass",
+      "legacy_top1": "pattern_6",
+      "combined_top1": "pattern_6"
+    },
+    {
+      "target": "pattern_6",
+      "transformation": "reverb_noise",
+      "legacy_top1": "pattern_6",
+      "combined_top1": "pattern_6"
+    },
+    {
+      "target": "pattern_7",
+      "transformation": "gain",
+      "legacy_top1": "pattern_7",
+      "combined_top1": "pattern_7"
+    },
+    {
+      "target": "pattern_7",
+      "transformation": "highpass_speed",
+      "legacy_top1": "pattern_2",
+      "combined_top1": "pattern_7"
+    },
+    {
+      "target": "pattern_7",
+      "transformation": "lowpass",
+      "legacy_top1": "pattern_7",
+      "combined_top1": "pattern_7"
+    },
+    {
+      "target": "pattern_7",
+      "transformation": "reverb_noise",
+      "legacy_top1": "pattern_7",
+      "combined_top1": "pattern_7"
+    }
+  ],
+  "limitations": [
+    "Procedural synthetic event families only; no real SFX or semantic labels.",
+    "Tests global speed change, static filtering and gain, not local tempo or broad noise/reverb robustness.",
+    "Top-1 ranking is not calibrated confidence or precision/recall.",
+    "Linux/Python measurements are not Ryzen 5 5500U results."
+  ]
+}

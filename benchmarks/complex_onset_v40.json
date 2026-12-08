@@ -1,0 +1,127 @@
+{
+  "baseline_magnitude_detector": {
+    "candidate_times_s": [
+      [
+        0.5,
+        1.5,
+        2.5
+      ],
+      [
+        0.5,
+        1.5,
+        2.5
+      ],
+      [
+        0.5,
+        1.5,
+        2.5
+      ],
+      [
+        0.5,
+        1.5,
+        2.5
+      ],
+      [
+        0.5,
+        1.5,
+        2.5
+      ],
+      [
+        0.5,
+        1.5,
+        2.5
+      ],
+      [
+        0.5,
+        1.5,
+        2.5
+      ]
+    ],
+    "median_call_ms": 112.998265,
+    "median_cpu_seconds_per_process": 0.5844296360000001,
+    "median_rss_hwm_increment_bytes": 138907648,
+    "observations": 35,
+    "p95_call_ms": 124.295861
+  },
+  "baseline_real_time_factor": 26.549080200479185,
+  "candidate_output_unchanged": true,
+  "environment": {
+    "cpu_model": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+    "numpy": "2.5.5",
+    "platform": "Linux-6.12.115-adc.6-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "scipy": "1.18.1"
+  },
+  "latency_ratio_baseline_over_phase": 0.7156977596916417,
+  "opt_in_complex_phase_evidence": {
+    "candidate_times_s": [
+      [
+        0.5,
+        1.5,
+        2.5
+      ],
+      [
+        0.5,
+        1.5,
+        2.5
+      ],
+      [
+        0.5,
+        1.5,
+        2.5
+      ],
+      [
+        0.5,
+        1.5,
+        2.5
+      ],
+      [
+        0.5,
+        1.5,
+        2.5
+      ],
+      [
+        0.5,
+        1.5,
+        2.5
+      ],
+      [
+        0.5,
+        1.5,
+        2.5
+      ]
+    ],
+    "median_call_ms": 157.885453,
+    "median_cpu_seconds_per_process": 0.807685603,
+    "median_event_to_quiet_phase_peak_ratio": [
+      36.116660305277584,
+      36.116660305247436,
+      36.116660305368256
+    ],
+    "median_phase_peak_by_event": [
+      7.216076963818143e-05,
+      7.21607696381212e-05,
+      7.21607696383626e-05
+    ],
+    "median_rss_hwm_increment_bytes": 112422912,
+    "observations": 35,
+    "p95_call_ms": 171.842725
+  },
+  "phase_real_time_factor": 19.001117221356672,
+  "rss_hwm_increment_delta_bytes": -26484736,
+  "workload": {
+    "channels": 2,
+    "dtype": "<f8",
+    "duration_s": 3,
+    "event_times_s": [
+      0.5,
+      1.5,
+      2.5
+    ],
+    "fresh_processes_per_mode": 7,
+    "iterations_per_process": 5,
+    "sample_rate": 48000,
+    "synthetic_music_tone_hz": 220,
+    "weak_transient_amplitude": 0.04
+  }
+}

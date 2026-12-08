@@ -58,8 +58,10 @@ def harmonic_percussive(x,sr):
     return np.column_stack(h),np.column_stack(p)
 
 
-def spectral_attacks(x,sr):
-    return spectral_attacks_v21(x,sr)
+def spectral_attacks(x,sr,*,include_complex_evidence=False):
+    return spectral_attacks_v21(
+        x,sr,include_complex_evidence=include_complex_evidence
+    )
 
 def spectral_attacks_v20(x,sr):
     """Legacy v0.20 detector retained for exact regression comparison."""
@@ -74,22 +76,108 @@ def spectral_attacks_v20(x,sr):
     candidates=[float(grid[i]) for i in peaks-1 if 0<=i<len(grid) and grid[i]<len(x)/sr]
     return {'detector_version':'v0.20','candidates_s':candidates,'times_s':grid,'novelty':novelty,'resolution_s':hop/sr,'warning':'Legacy centered-window candidates; boundary and physical-contact uncertainty remain unclassified.'}
 
-def _spectral_raw_tracks(combined,sr):
-    hop=max(1,round(sr*.005));tracks=[]
-    for seconds in (.012,.032,.08):
+def _complex_evidence_from_stft(frequencies,times,spectrum,sr,sample_count,nperseg,step):
+    onset=np.zeros((spectrum.shape[0],spectrum.shape[-1]),dtype=np.float64)
+    nyquist=sr/2
+    low_edge=min(20.,nyquist)
+    low_mid=min(250.,nyquist)
+    mid_high=min(2000.,nyquist)
+    band_ranges=((low_edge,low_mid),(low_mid,mid_high),(mid_high,nyquist))
+    band_values=np.zeros((spectrum.shape[0],spectrum.shape[-1],3),dtype=np.float64)
+    band_masks=[
+        (frequencies>=low)&(
+            (frequencies<high) if band_index<2 else (frequencies<=high)
+        )
+        for band_index,(low,high) in enumerate(band_ranges)
+    ]
+    if spectrum.shape[-1]>2:
+        magnitude=np.abs(spectrum)
+        phase=np.angle(spectrum)
+        phase_advance=np.angle(spectrum[...,1:]*np.conj(spectrum[...,:-1]))
+        reference_magnitude=magnitude[...,1:-1]
+        predicted_phase=phase[...,1:-1]+phase_advance[...,:-1]
+        predicted=reference_magnitude*np.exp(1j*predicted_phase)
+        observed=spectrum[...,2:]
+        residual=np.abs(observed-predicted)
+        residual=np.where(magnitude[...,2:]>=reference_magnitude,residual,0.)
+        onset[:,2:]=residual.mean(axis=1)
+        for band_index,mask in enumerate(band_masks):
+            if mask.any():
+                band_values[:,2:,band_index]=residual[:,mask,:].mean(axis=1)
+    centers=np.rint(times*sr).astype(np.int64)
+    left_support=nperseg//2
+    right_support=nperseg-left_support
+    valid=(centers-2*step-left_support>=0)&(centers+right_support<=sample_count)
+    return {
+        'frame_times_s':times,
+        'frame_sample_indices':centers,
+        'onset_strength':onset.T,
+        'band_onset_strength':band_values.transpose(1,0,2),
+        'frequency_bands_hz':band_ranges,
+        'frequency_band_labels':['low','mid','high'],
+        'valid_frame':valid,
+        'sample_rate':sr,
+        'channels':spectrum.shape[0],
+        'window_samples':nperseg,
+        'hop_samples':step,
+        'representation':'complex_stft_phase_predicted_magnitude_residual',
+        'warning':'Per-channel acoustic onset evidence only; not a calibrated detector, physical-contact verification, or semantic label.',
+    }
+
+def _spectral_raw_tracks(combined,sr,*,include_complex_evidence=False):
+    hop=max(1,round(sr*.005));tracks=[None]*3;phase_evidence=None
+    windows=((.012,.08,.032) if include_complex_evidence else (.012,.032,.08))
+    for seconds in windows:
         n=min(len(combined),max(16,round(sr*seconds)));step=min(n,hop)
-        _,times,z=signal.stft(combined.T,fs=sr,nperseg=n,noverlap=n-step,boundary='zeros',padded=True,axis=-1)
+        frequencies,times,z=signal.stft(combined.T,fs=sr,nperseg=n,noverlap=n-step,boundary='zeros',padded=True,axis=-1)
+        if include_complex_evidence and seconds==.032:
+            phase_evidence=_complex_evidence_from_stft(
+                frequencies,times,z,sr,len(combined),n,step
+            )
         magnitude=np.sqrt(np.mean(np.abs(z)**2,axis=0));log_magnitude=np.log1p(magnitude*1000)
         novelty=np.maximum(0,np.diff(log_magnitude,axis=1,prepend=log_magnitude[:,:1])).mean(0)
         edge_frames=max(1,(n+2*step-1)//(2*step))
         if len(novelty)>2*edge_frames:
             novelty[:edge_frames]=0;novelty[-edge_frames:]=0
-        tracks.append((times,novelty))
-    return tracks
+        track_index={.012:0,.032:1,.08:2}[seconds]
+        tracks[track_index]=(times,novelty)
+    return (tracks,phase_evidence) if include_complex_evidence else tracks
+
+def complex_onset_evidence(x,sr,*,window_s=.032,hop_s=.005):
+    """Return per-channel complex-STFT onset evidence without making event claims."""
+    x=audio(x,sr)
+    if not len(x):
+        raise ValueError('complex onset evidence requires at least one audio sample')
+    if (
+        isinstance(window_s,(bool,np.bool_))
+        or not isinstance(window_s,(int,float,np.number))
+        or isinstance(hop_s,(bool,np.bool_))
+        or not isinstance(hop_s,(int,float,np.number))
+        or not np.isfinite(window_s)
+        or window_s<=0
+        or not np.isfinite(hop_s)
+        or hop_s<=0
+    ):
+        raise ValueError('window_s and hop_s must be finite and positive')
+    nperseg=min(len(x),max(1,round(sr*window_s)))
+    step=min(nperseg,max(1,round(sr*hop_s)))
+    frequencies,times,spectrum=signal.stft(
+        x.T,fs=sr,nperseg=nperseg,noverlap=nperseg-step,
+        boundary='zeros',padded=True,axis=-1,
+    )
+    return _complex_evidence_from_stft(
+        frequencies,times,spectrum,sr,len(x),nperseg,step
+    )
 
 def _normalize_spectral_tracks(tracks):
     grid=tracks[0][0]
-    normalized=[np.interp(grid,t,values/max(values.max(),1e-12)) for t,values in tracks]
+    normalized=[]
+    for times,values in tracks:
+        scaled=values/max(values.max(),1e-12)
+        if times.shape==grid.shape and np.array_equal(times,grid):
+            normalized.append(scaled)
+        else:
+            normalized.append(np.interp(grid,times,scaled))
     return grid,np.mean(normalized,axis=0)
 
 def _classify_spectral_candidates(grid,novelty,sr,duration_s,pre_roll_samples,left_unobserved_samples,post_roll_samples):
@@ -126,7 +214,10 @@ def _spectral_attack_report(grid,novelty,sr,duration_samples,pre_roll_samples,re
                            'insufficient_post_roll' if post_roll_samples else 'right_context_unobserved')
     return {'detector_version':'v0.21','candidates_s':candidates,'boundary_candidates':boundary_candidates,'times_s':grid,'novelty':novelty,'resolution_s':hop/sr,'boundary_status':boundary_status,'left_boundary_uncertain':not sufficient_context,'pre_roll_samples':pre_roll_samples,'required_pre_roll_samples':required_pre_roll_samples,'left_unobserved_support_s':left_unobserved_samples/sr,'frame_grid_origin_sample':frame_grid_origin_sample,'frame_grid_hop_samples':hop,'post_roll_samples':post_roll_samples,'right_boundary_status':right_boundary_status,'analysis_padding':'zero_extension_for_centered_windows','warning':'Spectral attack candidates; centered windows can precede physical contact. Pre/post-roll continuity is based on decoder stream identity and sample indexes; edge candidates remain censored, not confirmed physical onsets.'}
 
-def spectral_attacks_v21(x,sr=None,pre_roll=None,post_roll=None,*,_include_raw_tracks=False):
+def spectral_attacks_v21(
+    x,sr=None,pre_roll=None,post_roll=None,*,include_complex_evidence=False,
+    _include_raw_tracks=False,
+):
     """Boundary-aware v0.21 attack detector.
 
     A signal beginning at sample zero has no observed pre-roll, so it cannot
@@ -141,6 +232,8 @@ def spectral_attacks_v21(x,sr=None,pre_roll=None,post_roll=None,*,_include_raw_t
         sr=target_chunk.sample_rate
         x=target_chunk.samples
     if sr is None:raise ValueError('sample rate is required for raw waveform input')
+    if type(include_complex_evidence) is not bool:
+        raise ValueError('include_complex_evidence must be bool')
     x=audio(x,sr)
     context=np.empty((0,x.shape[1]))
     if pre_roll is not None:
@@ -177,13 +270,25 @@ def spectral_attacks_v21(x,sr=None,pre_roll=None,post_roll=None,*,_include_raw_t
     if grid_padding:
         combined=np.concatenate((np.zeros((grid_padding,x.shape[1])),combined),axis=0)
     analysis_offset=offset+grid_padding
-    raw_tracks=_spectral_raw_tracks(combined,sr)
+    if include_complex_evidence:
+        raw_tracks,phase_evidence=_spectral_raw_tracks(
+            combined,sr,include_complex_evidence=True
+        )
+    else:
+        raw_tracks=_spectral_raw_tracks(combined,sr)
     grid,novelty=_normalize_spectral_tracks(raw_tracks)
     relative_grid=grid-analysis_offset/sr
     longest_window=min(len(combined)-grid_padding,max(16,round(sr*.08)))
     required_pre_roll=max(8,longest_window//2)
     left_unobserved_samples=max(0,required_pre_roll-offset)
     report=_spectral_attack_report(relative_grid,novelty,sr,len(x),offset,required_pre_roll,left_unobserved_samples,grid_origin_sample-grid_padding,len(post_context))
+    if include_complex_evidence:
+        phase_evidence['frame_times_s']=phase_evidence['frame_times_s']-analysis_offset/sr
+        phase_evidence['frame_sample_indices']=(
+            phase_evidence['frame_sample_indices']
+            +grid_origin_sample-grid_padding
+        )
+        report['complex_onset_evidence']=phase_evidence
     if _include_raw_tracks:
         report['_raw_track_times_s']=[times-analysis_offset/sr for times,_ in raw_tracks]
         report['_raw_novelty_tracks']=[values for _,values in raw_tracks]

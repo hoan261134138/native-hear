@@ -22,8 +22,9 @@ def consensus(predictions):
     return {'status':'agreement_candidate' if len(accepted)==1 and 'unknown' not in accepted and len(proposed)>1 else 'single_model_candidate' if len(proposed)==1 and 'unknown' not in accepted else 'abstain', 'label':next(iter(accepted)) if len(accepted)==1 and 'unknown' not in accepted else 'unknown','components':proposed,'warning':'Models may share training data and errors. Agreement is not calibrated confidence.'}
 
 
-def review(scope,media,assets=None,event_model=None,fusion_model=None,neural_model=None,token_model=None,separator_model=None,background=None,include_stems=False,fingerprints=False,question='describe',profile='standard'):
+def review(scope,media,assets=None,event_model=None,fusion_model=None,neural_model=None,token_model=None,separator_model=None,background=None,include_stems=False,fingerprints=False,question='describe',profile='standard',include_complex_evidence=False):
     if profile not in ('standard','full'):raise ValueError('profile must be standard or full')
+    if type(include_complex_evidence) is not bool:raise ValueError('include_complex_evidence must be bool')
     if profile=='full':include_stems=True;fingerprints=True
     start=time.perf_counter();cpu_start=time.process_time();p=scope.path(media,MEDIA)
     models={k:scope.path(v,{'.npz'}) for k,v in [('events',event_model),('fusion',fusion_model),('neural',neural_model),('tokens',token_model),('separator',separator_model)] if v is not None}
@@ -43,7 +44,7 @@ def review(scope,media,assets=None,event_model=None,fusion_model=None,neural_mod
     graph=Graph();cache=TransformCache()
     graph.add("pcm",(),lambda:x)
     graph.add("mono_16k",("pcm",),lambda a:mono_base(a,sr))
-    graph.add("attacks",("pcm",),lambda a:spectral_attacks(a,sr))
+    graph.add("attacks",("pcm",),lambda a:spectral_attacks(a,sr,include_complex_evidence=include_complex_evidence))
     graph.add("resample_16k",("pcm",),lambda a:cache.get(a,int(sr),("polyphase_default_axis0",16000),lambda v,r:_resample(v,r,16000)))
     graph.add("loudness",("pcm",),lambda a:loudness(a,sr))
     graph.add("spatial",("pcm",),lambda a:spatial(a,sr))
@@ -78,6 +79,20 @@ def review(scope,media,assets=None,event_model=None,fusion_model=None,neural_mod
     for t in obs['unclassified_attacks_s']:ev.append({'kind':'attack_candidate','label':None,'start_s':t,'end_s':None,'provenance':'spectral_novelty'})
     evidence=dict(duration_s=len(x)/sr,status=r['measurements']['status'],measurements=r['measurements'],perception=percept,rhythm=rh,events=sorted(ev,key=lambda e:e['start_s']),reference_labels=list(refs),reference_search_truncated=obs['reference_search_truncated'],clip_prediction=agreement,limitations=['Reference matches are asset identities, not physical causes.','Clip classification is not event counting or timing.','Unclassified attacks, tokens and stems are not semantic labels.','No visual evidence or intended timeline used.'])
     out=dict(schema_version='0.14',media_sha256=rawhash,input_provenance=hashes,measurements=r['measurements'],perception=percept,rhythm=rh,observations=obs,clip_predictions=predictions,agreement=agreement,question=answer(evidence,question),model_provenance=model_hashes,model_catalog=catalog,limitations=evidence['limitations'])
+    if include_complex_evidence:
+        phase=full_attacks['complex_onset_evidence']
+        out['complex_onset_evidence']={
+            **{
+                key:value
+                for key,value in phase.items()
+                if key not in ('frame_times_s','frame_sample_indices','onset_strength','band_onset_strength','valid_frame')
+            },
+            'frame_times_s':phase['frame_times_s'].tolist(),
+            'frame_sample_indices':phase['frame_sample_indices'].tolist(),
+            'onset_strength':phase['onset_strength'].tolist(),
+            'band_onset_strength':phase['band_onset_strength'].tolist(),
+            'valid_frame':phase['valid_frame'].tolist(),
+        }
     if 'tokens' in models:
         from nativeear_v10 import load_token_model
         from token_v10 import token_report
@@ -93,7 +108,7 @@ def review(scope,media,assets=None,event_model=None,fusion_model=None,neural_mod
     from polyphony_v17 import evidence_graph
     t=time.perf_counter();graph.add('scene',('waveform_review',)+(('separation',) if 'source_candidates' in out else ()),lambda *unused:evidence_graph(obs,len(x)/sr,stem_attacks));out['acoustic_scene']=graph.get('scene');timings['scene_s']=time.perf_counter()-t
     out['legacy_acoustic_evidence']={k:r[k] for k in ('pitch','quality_proxies','rhythm')}
-    out['capability_profile']={'name':profile,'reference_matching':'executed' if refs else 'reference_assets_required','fingerprints':'executed' if fingerprints and refs else 'reference_assets_required' if fingerprints else 'not_requested','stem_analysis':'executed' if 'source_candidates' in out else 'not_requested','masking':'executed' if bp else 'aligned_background_required','local_models':{k:'supplied_checkpoint_used_training_unverified' if k in models else 'checkpoint_required' for k in families},'semantic_scene_verified':False,'automatic_quality_reduction':False,'note':'Full mode runs available analysis stages; missing prerequisites are explicit, not silently replaced or downloaded.'}
+    out['capability_profile']={'name':profile,'complex_onset_evidence':'executed' if include_complex_evidence else 'not_requested','reference_matching':'executed' if refs else 'reference_assets_required','fingerprints':'executed' if fingerprints and refs else 'reference_assets_required' if fingerprints else 'not_requested','stem_analysis':'executed' if 'source_candidates' in out else 'not_requested','masking':'executed' if bp else 'aligned_background_required','local_models':{k:'supplied_checkpoint_used_training_unverified' if k in models else 'checkpoint_required' for k in families},'semantic_scene_verified':False,'automatic_quality_reduction':False,'note':'Full mode runs available analysis stages; missing prerequisites are explicit, not silently replaced or downloaded.'}
     out['runtime_profile']={'media_decode_count':1,'native_sample_rate':sr,'sample_count':len(x),'channels':x.shape[1],'sample_dtype':str(x.dtype),'stage_wall_seconds':timings,'full_mix_attack_feature_passes':1,'precision_changed':False,'quality_policy':'no_intentional_precision_or_stage_reduction','note':'Partial stage timings; total includes loading, hashing, references and optional engines. No cross-request caching.'}
     if any(file_hash(v)!=hashes[k] for k,v in inputs.items()) or any(file_hash(v)!=model_hashes[k] for k,v in models.items()):raise ValueError('input or model changed during review')
     out['acoustic_language']={'status':'architecture_only','semantic_recognition_available':False,'reason':'No independently verified trained audio-text alignment artifact.'};out['dependency_graph']=graph.report();out['transform_cache']=cache.report();out['elapsed_s']=time.perf_counter()-start;out['runtime_profile']['process_cpu_seconds']=time.process_time()-cpu_start;return out

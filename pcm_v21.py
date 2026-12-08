@@ -8,6 +8,23 @@ from typing import BinaryIO, Iterator
 import numpy as np
 
 
+def _immutable_bytes_backed(value: np.ndarray) -> bool:
+    backing = value
+    while True:
+        if isinstance(backing, np.ndarray):
+            if backing.flags.writeable:
+                return False
+            backing = backing.base
+        elif isinstance(backing, memoryview):
+            if not backing.readonly:
+                return False
+            backing = backing.obj
+        else:
+            return isinstance(backing, bytes)
+        if backing is None:
+            return False
+
+
 @dataclass(frozen=True)
 class CoverageSpan:
     start_sample: int
@@ -46,8 +63,11 @@ class PCMChunk:
             raise ValueError("PCM chunks must be nonempty frames-by-channels arrays")
         if value.dtype.kind not in "iuf" or not np.isfinite(value).all():
             raise ValueError("PCM samples must be finite real numeric values")
-        payload = value.tobytes(order="C")
-        owned = np.frombuffer(payload, dtype=value.dtype).reshape(value.shape)
+        if value.flags.c_contiguous and _immutable_bytes_backed(value):
+            owned = value
+        else:
+            payload = value.tobytes(order="C")
+            owned = np.frombuffer(payload, dtype=value.dtype).reshape(value.shape)
         object.__setattr__(self, "samples", owned)
         span = self.coverage
         if span is None:

@@ -1,0 +1,28 @@
+{
+  "environment": {
+    "cpu_model": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+    "numpy": "2.5.5",
+    "platform": "Linux-6.12.115-adc.6-x86_64-with-glibc2.39",
+    "python": "3.12.3"
+  },
+  "workload": {
+    "frames_per_track": 12000,
+    "tracks": 3,
+    "iterations_per_process": 128,
+    "fresh_processes_per_mode": 7,
+    "observations": 896,
+    "all_grids_identical": true
+  },
+  "reference_path": {
+    "median_call_ms": 0.2597365,
+    "p95_call_ms": 0.324889,
+    "median_cpu_seconds": 0.0344859500000001
+  },
+  "optimized_path": {
+    "median_call_ms": 0.093334,
+    "p95_call_ms": 0.127482,
+    "median_cpu_seconds": 0.012696295999999996
+  },
+  "median_speedup": 2.7828711937771873,
+  "correctness": "Exact output equality checked for every process against always-interpolate reference."
+}

@@ -11,7 +11,14 @@ from unittest.mock import patch
 import numpy as np
 from scipy.io import wavfile
 
-from advanced import ChunkedSpectralAttackAnalyzer, spectral_attacks, spectral_attacks_v20, spectral_attacks_v21
+from advanced import (
+    ChunkedSpectralAttackAnalyzer,
+    complex_onset_evidence,
+    _normalize_spectral_tracks,
+    spectral_attacks,
+    spectral_attacks_v20,
+    spectral_attacks_v21,
+)
 from nativeear import analyze, audio, features, read_wav
 from nativeear_v11 import partition_source_candidates, preserve_unassigned_residual
 from nativeear_v5 import _run, decode_media, iter_decode_media, iter_spectral_attack_reports
@@ -385,6 +392,165 @@ class R0Safety(unittest.TestCase):
             list(iter_float32_pcm(io.BytesIO(payload + np.zeros(8, dtype=np.uint8).tobytes()), 48000, 2, chunk_frames=4, max_frames=15))
         with self.assertRaises(ValueError):
             list(iter_float32_pcm(io.BytesIO(b"\x00"), 48000, 2, max_frames=5))
+
+    def test_pcm_chunk_reuses_only_contiguous_immutable_bytes_backing(self):
+        payload = np.arange(24, dtype="<f4").tobytes()
+        source = np.frombuffer(payload, dtype="<f4").reshape(6, 4)
+        chunk = PCMChunk(source, 48000, 0)
+        self.assertIs(chunk.samples, source)
+        self.assertFalse(chunk.samples.flags.writeable)
+        with self.assertRaises(ValueError):
+            chunk.samples.setflags(write=True)
+
+        memoryview_source = np.frombuffer(memoryview(payload), dtype="<f4").reshape(6, 4)
+        memoryview_chunk = PCMChunk(memoryview_source, 48000, 0)
+        self.assertIs(memoryview_chunk.samples, memoryview_source)
+
+        strided = source[:, ::2]
+        strided_chunk = PCMChunk(strided, 48000, 0)
+        self.assertIsNot(strided_chunk.samples, strided)
+        self.assertTrue(strided_chunk.samples.flags.c_contiguous)
+        np.testing.assert_array_equal(strided_chunk.samples, strided)
+
+        mutable = np.frombuffer(bytearray(payload), dtype="<f4").reshape(6, 4)
+        mutable.setflags(write=False)
+        mutable_chunk = PCMChunk(mutable, 48000, 0)
+        mutable.setflags(write=True)
+        mutable[:] = -1
+        self.assertIsNot(mutable_chunk.samples, mutable)
+        np.testing.assert_array_equal(mutable_chunk.samples, source)
+
+    def test_mono_base_skips_only_the_identity_16khz_resample(self):
+        from mono_v19 import mono_base
+        from scipy import signal
+
+        source = np.linspace(-1.2, 1.2, 4097, dtype=np.float64)
+        converted = audio(source, 16000)
+        legacy = signal.resample_poly(converted.mean(1), 1, 1)
+        expected = np.frombuffer(legacy.tobytes(order="C"), dtype=legacy.dtype)
+        with patch("mono_v19.signal.resample_poly", wraps=signal.resample_poly) as resample:
+            result = mono_base(source, 16000)
+        resample.assert_not_called()
+        np.testing.assert_array_equal(result.samples, expected)
+        self.assertEqual(result.input_peak, float(np.max(np.abs(source))))
+        with self.assertRaises(ValueError):
+            result.samples.setflags(write=True)
+
+        converted_48k = audio(source, 48000)
+        expected_48k = signal.resample_poly(converted_48k.mean(1), 1, 3)
+        with patch("mono_v19.signal.resample_poly", wraps=signal.resample_poly) as resample:
+            result_48k = mono_base(source, 48000)
+        resample.assert_called_once()
+        np.testing.assert_array_equal(result_48k.samples, expected_48k)
+
+    def test_spectral_track_normalization_skips_only_identity_interpolation(self):
+        grid = np.arange(5, dtype=np.float64) * .005
+        matching_values = np.array([0., 1., 0., 2., 0.])
+        mismatched_times = np.array([0., .01, .02])
+        mismatched_values = np.array([1., 0., 3.])
+        tracks = [
+            (grid, matching_values),
+            (grid.copy(), matching_values[::-1].copy()),
+            (mismatched_times, mismatched_values),
+        ]
+        expected = np.mean(
+            [
+                np.interp(
+                    grid,
+                    times,
+                    values / max(values.max(), 1e-12),
+                )
+                for times, values in tracks
+            ],
+            axis=0,
+        )
+        with patch("advanced.np.interp", wraps=np.interp) as interpolate:
+            actual_grid, actual = _normalize_spectral_tracks(tracks)
+        self.assertEqual(interpolate.call_count, 1)
+        np.testing.assert_array_equal(actual_grid, grid)
+        np.testing.assert_array_equal(actual, expected)
+
+    def test_complex_onset_evidence_is_native_rate_per_channel_and_transient_sensitive(self):
+        from scipy import signal
+
+        for sr in (16000, 48000):
+            duration = 1.0
+            samples = round(sr * duration)
+            time_s = np.arange(samples) / sr
+            steady = .35 * np.sin(2 * np.pi * 220 * time_s)
+            transient = steady.copy()
+            onset_sample = round(.5 * sr)
+            transient[onset_sample:onset_sample + max(1, sr // 200)] += (
+                .04 * np.exp(-np.arange(max(1, sr // 200)) / (sr * .002))
+            )
+            stereo = np.column_stack((transient, -transient))
+
+            steady_evidence = complex_onset_evidence(steady, sr)
+            event_evidence = complex_onset_evidence(stereo, sr)
+            self.assertEqual(event_evidence["sample_rate"], sr)
+            self.assertEqual(event_evidence["channels"], 2)
+            self.assertEqual(event_evidence["onset_strength"].shape[1], 2)
+            self.assertEqual(
+                event_evidence["band_onset_strength"].shape,
+                (len(event_evidence["frame_times_s"]), 2, 3),
+            )
+            self.assertEqual(
+                event_evidence["frame_sample_indices"][1]
+                - event_evidence["frame_sample_indices"][0],
+                event_evidence["hop_samples"],
+            )
+            self.assertTrue(np.isfinite(event_evidence["onset_strength"]).all())
+            np.testing.assert_allclose(
+                event_evidence["onset_strength"][:, 0],
+                event_evidence["onset_strength"][:, 1],
+                rtol=1e-11,
+                atol=1e-18,
+            )
+            valid = event_evidence["valid_frame"]
+            frames_s = event_evidence["frame_times_s"]
+            around_event = valid & (np.abs(frames_s - .5) <= .02)
+            stable_region = valid & (frames_s >= .15) & (frames_s <= .4)
+            event_peak = event_evidence["onset_strength"][around_event].max()
+            high_band_peak = event_evidence["band_onset_strength"][
+                around_event, 0, 2
+            ].max()
+            steady_peak = steady_evidence["onset_strength"][
+                stable_region, 0
+            ].max()
+            self.assertGreater(event_peak, steady_peak * 50 + 1e-8)
+            self.assertGreater(high_band_peak, 0)
+
+            legacy = spectral_attacks_v21(transient, sr)
+            with patch("advanced.signal.stft", wraps=signal.stft) as stft:
+                augmented = spectral_attacks(
+                    transient, sr, include_complex_evidence=True
+                )
+            self.assertEqual(stft.call_count, 3)
+            self.assertEqual(legacy["candidates_s"], augmented["candidates_s"])
+            np.testing.assert_array_equal(legacy["times_s"], augmented["times_s"])
+            np.testing.assert_array_equal(legacy["novelty"], augmented["novelty"])
+            direct_evidence = complex_onset_evidence(transient, sr)
+            np.testing.assert_array_equal(
+                augmented["complex_onset_evidence"]["onset_strength"],
+                direct_evidence["onset_strength"],
+            )
+            self.assertTrue(any(abs(candidate - .5) <= .01 for candidate in legacy["candidates_s"]))
+            self.assertIn("complex_onset_evidence", augmented)
+
+    def test_complex_onset_evidence_rejects_bad_options_and_censors_padding(self):
+        result = complex_onset_evidence(np.zeros(128), 16000)
+        self.assertFalse(result["valid_frame"].any())
+        self.assertTrue(np.isfinite(result["onset_strength"]).all())
+        for options in (
+            {"window_s": 0},
+            {"hop_s": float("nan")},
+            {"window_s": True},
+            {"hop_s": "5ms"},
+        ):
+            with self.assertRaises(ValueError):
+                complex_onset_evidence(np.zeros(128), 16000, **options)
+        with self.assertRaises(ValueError):
+            complex_onset_evidence(np.zeros(0), 16000)
 
     def test_pcm_coverage_is_half_open_and_matches_chunk(self):
         span = CoverageSpan(8, 12, status="observed")

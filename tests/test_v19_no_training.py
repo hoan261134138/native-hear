@@ -55,6 +55,31 @@ class GraphChecks(unittest.TestCase):
             with patch('integrated_v14._resample',wraps=_resample) as call:r=review(Scope([p]),'a.wav',background='b.wav')
             a,sr=decode_media(p/'a.wav');b,_=decode_media(p/'b.wav');self.assertEqual(r['perception']['impact'],impact_profile(a,sr));self.assertEqual(r['perception']['masking'],masking_estimate(a,b,sr));self.assertEqual(call.call_count,1);self.assertIn('resample_16k',r['dependency_graph']['executed']);self.assertFalse(r['acoustic_language']['semantic_recognition_available']);json.dumps(r,allow_nan=False)
 
+    def test_integrated_complex_onset_evidence_is_opt_in_and_json_safe(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d);sr=16000;t=np.arange(sr)/sr
+            x=(.2*np.sin(2*np.pi*330*t)).astype(np.float32)
+            x[sr//2:sr//2+sr//200]+=.03
+            wavfile.write(p/'tone.wav',sr,x)
+            scope=Scope([p])
+            baseline=review(scope,'tone.wav')
+            with_phase=review(scope,'tone.wav',include_complex_evidence=True)
+            self.assertNotIn('complex_onset_evidence',baseline)
+            self.assertEqual(
+                with_phase['capability_profile']['complex_onset_evidence'],
+                'executed',
+            )
+            phase=with_phase['complex_onset_evidence']
+            self.assertEqual(phase['sample_rate'],sr)
+            self.assertEqual(phase['channels'],1)
+            self.assertEqual(len(phase['frame_times_s']),len(phase['onset_strength']))
+            self.assertEqual(len(phase['frame_times_s']),len(phase['valid_frame']))
+            self.assertEqual(
+                baseline['observations']['unclassified_attacks_s'],
+                with_phase['observations']['unclassified_attacks_s'],
+            )
+            json.dumps(with_phase,allow_nan=False)
+
 class SharedMono(unittest.TestCase):
     def test_exact_frontends(self):
         import torch
