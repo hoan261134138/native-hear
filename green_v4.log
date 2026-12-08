@@ -1,0 +1,16 @@
+test_encoder_shape (test_v4.V4.test_encoder_shape) ... ok
+test_event_metrics (test_v4.V4.test_event_metrics) ... ok
+test_feature_stereo_antiphase (test_v4.V4.test_feature_stereo_antiphase) ... ok
+test_mask_contrast_training (test_v4.V4.test_mask_contrast_training) ... ok
+test_mixit (test_v4.V4.test_mixit) ... ok
+test_preference (test_v4.V4.test_preference) ... ok
+test_separation_training (test_v4.V4.test_separation_training) ... ok
+test_separator_consistency (test_v4.V4.test_separator_consistency) ... ok
+test_stream_windows (test_v4.V4.test_stream_windows) ... ok
+test_temporal_learning (test_v4.V4.test_temporal_learning) ... ok
+test_untrained (test_v4.V4.test_untrained) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 2.232s
+
+OK

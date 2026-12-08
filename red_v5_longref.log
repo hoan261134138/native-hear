@@ -1,0 +1,31 @@
+test_blind_review_does_not_depend_on_timeline (test_v5.V5.test_blind_review_does_not_depend_on_timeline) ... ok
+test_bridge_callable (test_v5.V5.test_bridge_callable) ... ok
+test_compare_independent_reports (test_v5.V5.test_compare_independent_reports) ... ok
+test_declared_exclusive_video_frame (test_v5.V5.test_declared_exclusive_video_frame) ... ok
+test_initial_truncated_reference (test_v5.V5.test_initial_truncated_reference) ... ok
+test_late_contact_reports_signed_change (test_v5.V5.test_late_contact_reports_signed_change) ... ok
+test_media_decode_and_limit (test_v5.V5.test_media_decode_and_limit) ... ok
+test_missing_ref_not_missing_sound (test_v5.V5.test_missing_ref_not_missing_sound) ... ok
+test_pcm_partial_reads (test_v5.V5.test_pcm_partial_reads) ... ok
+test_pcm_stream_cli (test_v5.V5.test_pcm_stream_cli) ... ok
+test_stem_evidence (test_v5.V5.test_stem_evidence) ... ok
+test_stream_accepts_longer_gunshot_asset (test_v5.V5.test_stream_accepts_longer_gunshot_asset) ... ERROR
+test_stream_boundary_and_dedup (test_v5.V5.test_stream_boundary_and_dedup) ... ok
+test_stream_reject_after_finish (test_v5.V5.test_stream_reject_after_finish) ... ok
+test_wav_and_cli (test_v5.V5.test_wav_and_cli) ... ok
+
+======================================================================
+ERROR: test_stream_accepts_longer_gunshot_asset (test_v5.V5.test_stream_accepts_longer_gunshot_asset)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/NativeEar-v0.5/tests/test_v5.py", line 38, in test_stream_accepts_longer_gunshot_asset
+    s=StreamReview(SR,1,{'long':np.ones((round(3.5062*SR),1))});self.assertGreater(s.context/SR,3.5)
+  File "/mnt/data/NativeEar-v0.5/nativeear_v5.py", line 155, in __init__
+    if len(audio(ref,sr))>sr*3:raise ValueError('stream references limited to 3s; trim longer references explicitly')
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: stream references limited to 3s; trim longer references explicitly
+
+----------------------------------------------------------------------
+Ran 15 tests in 6.922s
+
+FAILED (errors=1)

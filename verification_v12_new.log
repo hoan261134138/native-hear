@@ -1,0 +1,19 @@
+test_discontinuity (test_v12_no_training.Clock.test_discontinuity) ... ok
+test_drift (test_v12_no_training.Clock.test_drift) ... ok
+test_new_tools_and_scope (test_v12_no_training.MCP.test_new_tools_and_scope) ... ok
+test_bad_windows (test_v12_no_training.Memory.test_bad_windows) ... ok
+test_cli_pcm (test_v12_no_training.Memory.test_cli_pcm) ... ok
+test_persistence_gaps_and_idempotence (test_v12_no_training.Memory.test_persistence_gaps_and_idempotence) ... ok
+test_reorder (test_v12_no_training.Memory.test_reorder) ... ok
+test_stream_gap (test_v12_no_training.Memory.test_stream_gap) ... ok
+test_aliases (test_v12_no_training.Reasoning.test_aliases) ... ok
+test_description_and_unknown (test_v12_no_training.Reasoning.test_description_and_unknown) ... ok
+test_no_semantic_from_clip (test_v12_no_training.Reasoning.test_no_semantic_from_clip) ... ok
+test_reference_scoped_count (test_v12_no_training.Reasoning.test_reference_scoped_count) ... ok
+test_exact_reference_ranking (test_v12_no_training.Retrieval.test_exact_reference_ranking) ... ok
+test_reference_from_waveform (test_v12_no_training.Retrieval.test_reference_from_waveform) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 4.351s
+
+OK

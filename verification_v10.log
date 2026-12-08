@@ -1,0 +1,43 @@
+test_blind_review_does_not_depend_on_timeline (test_v5.V5.test_blind_review_does_not_depend_on_timeline) ... ok
+test_bridge_callable (test_v5.V5.test_bridge_callable) ... ok
+test_compare_independent_reports (test_v5.V5.test_compare_independent_reports) ... ok
+test_declared_exclusive_video_frame (test_v5.V5.test_declared_exclusive_video_frame) ... ok
+test_initial_truncated_reference (test_v5.V5.test_initial_truncated_reference) ... ok
+test_late_contact_reports_signed_change (test_v5.V5.test_late_contact_reports_signed_change) ... ok
+test_media_decode_and_limit (test_v5.V5.test_media_decode_and_limit) ... ok
+test_missing_ref_not_missing_sound (test_v5.V5.test_missing_ref_not_missing_sound) ... ok
+test_pcm_partial_reads (test_v5.V5.test_pcm_partial_reads) ... ok
+test_pcm_stream_cli (test_v5.V5.test_pcm_stream_cli) ... ok
+test_stem_evidence (test_v5.V5.test_stem_evidence) ... ok
+test_stream_accepts_longer_gunshot_asset (test_v5.V5.test_stream_accepts_longer_gunshot_asset) ... ok
+test_stream_boundary_and_dedup (test_v5.V5.test_stream_boundary_and_dedup) ... ok
+test_stream_reject_after_finish (test_v5.V5.test_stream_reject_after_finish) ... ok
+test_wav_and_cli (test_v5.V5.test_wav_and_cli) ... ok
+test_audio_evidence_opt_in_and_pcm (test_v6.V6.test_audio_evidence_opt_in_and_pcm) ... ok
+test_blind_pack_and_score (test_v6.V6.test_blind_pack_and_score) ... ok
+test_clock_mapping_requires_valid_anchor (test_v6.V6.test_clock_mapping_requires_valid_anchor) ... ok
+test_duplicate_and_unknown_predictions_rejected (test_v6.V6.test_duplicate_and_unknown_predictions_rejected) ... ok
+test_missing_submission_is_not_perfect (test_v6.V6.test_missing_submission_is_not_perfect) ... ok
+test_preflight_actual_assets_and_boundaries (test_v6.V6.test_preflight_actual_assets_and_boundaries) ... ok
+test_real_stdio_roundtrip (test_v6.V6.test_real_stdio_roundtrip) ... ok
+test_scope_and_manifest (test_v6.V6.test_scope_and_manifest) ... ok
+test_symlink_escape (test_v6.V6.test_symlink_escape) ... ok
+test_mixit_objective_forward (test_v10_no_training.TestScene.test_mixit_objective_forward) ... ok
+test_pit_invariant (test_v10_no_training.TestScene.test_pit_invariant) ... ok
+test_shared_masks_stereo (test_v10_no_training.TestScene.test_shared_masks_stereo) ... ok
+test_bank (test_v10_no_training.TestV10.test_bank) ... ok
+test_gate (test_v10_no_training.TestV10.test_gate) ... ok
+test_gate_model_binding (test_v10_no_training.TestV10.test_gate_model_binding) ... ok
+test_gradients_without_update (test_v10_no_training.TestV10.test_gradients_without_update) ... ok
+test_quantization (test_v10_no_training.TestV10.test_quantization) ... ok
+test_report_silence (test_v10_no_training.TestV10.test_report_silence) ... ok
+test_short_and_stereo (test_v10_no_training.TestV10.test_short_and_stereo) ... ok
+test_statistics (test_v10_no_training.TestV10.test_statistics) ... ok
+test_token_mcp_fixture (test_v10_no_training.TestV10.test_token_mcp_fixture) ... ok
+test_tone (test_v10_no_training.TestV10.test_tone) ... ok
+test_validation (test_v10_no_training.TestV10.test_validation) ... ok
+
+----------------------------------------------------------------------
+Ran 38 tests in 11.205s
+
+OK

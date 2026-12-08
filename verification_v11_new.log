@@ -1,0 +1,43 @@
+test_constant_pulse (test_v11_no_training.Music.test_constant_pulse) ... ok
+test_pure_tone_abstains (test_v11_no_training.Music.test_pure_tone_abstains) ... ok
+test_silence_and_short (test_v11_no_training.Music.test_silence_and_short) ... ok
+test_variable_pulse (test_v11_no_training.Music.test_variable_pulse) ... ok
+test_impact_bounds (test_v11_no_training.Perception.test_impact_bounds) ... ok
+test_interchannel_delay (test_v11_no_training.Perception.test_interchannel_delay) ... ok
+test_loudness_gain (test_v11_no_training.Perception.test_loudness_gain) ... ok
+test_loudness_stereo_and_silence (test_v11_no_training.Perception.test_loudness_stereo_and_silence) ... ok
+test_masking_proxy (test_v11_no_training.Perception.test_masking_proxy) ... ok
+test_phase_and_mono (test_v11_no_training.Perception.test_phase_and_mono) ... ok
+test_bad_checkpoint (test_v11_no_training.Separation.test_bad_checkpoint) ... ok
+test_hpss_phase_and_sum (test_v11_no_training.Separation.test_hpss_phase_and_sum) ... ok
+test_mcp_scope_and_calls (test_v11_no_training.Separation.test_mcp_scope_and_calls) ... ok
+test_model_fixture_and_export (test_v11_no_training.Separation.test_model_fixture_and_export) ... ok
+test_short_hpss (test_v11_no_training.Separation.test_short_hpss) ... FAIL
+
+======================================================================
+FAIL: test_short_hpss (test_v11_no_training.Separation.test_short_hpss)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/NativeEar-v0.11/tests/test_v11_no_training.py", line 54, in test_short_hpss
+    a=np.array([.2]);s,_,_=separate_array(a,SR);np.testing.assert_allclose(s.sum(0).ravel(),a)
+                                                ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/opt/pyvenv/lib/python3.13/site-packages/numpy/testing/_private/utils.py", line 1711, in assert_allclose
+    assert_array_compare(compare, actual, desired, err_msg=str(err_msg),
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                         verbose=verbose, header=header, equal_nan=equal_nan,
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                         strict=strict)
+                         ^^^^^^^^^^^^^^
+  File "/opt/pyvenv/lib/python3.13/site-packages/numpy/testing/_private/utils.py", line 806, in assert_array_compare
+    raise AssertionError(msg)
+AssertionError: 
+Not equal to tolerance rtol=1e-07, atol=0
+
+(shapes (0,), (1,) mismatch)
+ ACTUAL: array([], dtype=float64)
+ DESIRED: array([0.2])
+
+----------------------------------------------------------------------
+Ran 15 tests in 4.097s
+
+FAILED (failures=1)

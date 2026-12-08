@@ -1,0 +1,23 @@
+{
+  "test": "actual CapCut connector on disposable copy of 2s timing fixture",
+  "capcut_version": "9.9.0.4252",
+  "connector_version": "0.2.0",
+  "upstream_verified_version": "8.3.0",
+  "schema_version": 360000,
+  "fps": 30,
+  "original_start_us": 833333,
+  "requested_target_us": 753333,
+  "actual_target_us": 766666,
+  "actual_shift_ms": -66.667,
+  "residual_ms": 13.333,
+  "duration_us": 600000,
+  "only_intended_target_changed": true,
+  "second_snapped_request_same_edited_sha256": true,
+  "undo_byte_exact_rounds": 2,
+  "original_project_unchanged": true,
+  "package_deployed_to_windows": false,
+  "render_verified": false,
+  "training_performed": false,
+  "regression_tests_passed": 124,
+  "regression_seconds": 49.267
+}

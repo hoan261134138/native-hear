@@ -1,0 +1,11 @@
+test_actual_windows_extent (test_v20_no_training.RenderCoverage.test_actual_windows_extent) ... ok
+test_consistent_not_verified (test_v20_no_training.RenderCoverage.test_consistent_not_verified) ... ok
+test_decode_mismatch (test_v20_no_training.RenderCoverage.test_decode_mismatch) ... ok
+test_head (test_v20_no_training.RenderCoverage.test_head) ... ok
+test_invalid (test_v20_no_training.RenderCoverage.test_invalid) ... ok
+test_real_render_and_mcp (test_v20_no_training.RenderCoverage.test_real_render_and_mcp) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.717s
+
+OK

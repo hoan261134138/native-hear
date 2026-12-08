@@ -1,0 +1,10 @@
+{
+  "fixture": "procedural noise bursts plus tonal background, 16 kHz mono, 22 insertions, exact supplied reference variants",
+  "wall_seconds": 2.489301732000058,
+  "matched": 22,
+  "missing": 0,
+  "extra": 0,
+  "mean_abs_error_ms": 0.0,
+  "residual_energy_ratio": 0.7314399197278979,
+  "note": "measured in development container; not laptop, real CapCut, or Qwen comparison"
+}

@@ -1,0 +1,1 @@
+{"mcpServers":{"nativeear_local":{"command":"D:\\tools\\NativeEar-v0.13\\.venv\\Scripts\\python.exe","args":["D:\\tools\\NativeEar-v0.13\\mcp_local.py","--root","D:\\review","--isolated","--threads","2","--timeout","90"]}}}

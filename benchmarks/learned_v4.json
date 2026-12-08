@@ -1,0 +1,43 @@
+{
+  "warning": "Procedural tonal tasks only. No real CapCut, novel sound semantics or Qwen comparison. Training/test generator seeds differ but share synthesis rules.",
+  "train_clips": 32,
+  "test_clips": 20,
+  "parameters": 27138,
+  "training_seconds": 8.028380726999785,
+  "inference_seconds_for_40s": 0.27770400600002176,
+  "event_metrics": {
+    "0.016667": {
+      "tp": 24,
+      "fp": 6,
+      "fn": 6,
+      "f1": 0.8,
+      "onset_mae_ms": 5.039062500000035
+    },
+    "0.05": {
+      "tp": 26,
+      "fp": 4,
+      "fn": 4,
+      "f1": 0.8666666666666667,
+      "onset_mae_ms": 6.375000000000028
+    },
+    "0.1": {
+      "tp": 28,
+      "fp": 2,
+      "fn": 2,
+      "f1": 0.9333333333333333,
+      "onset_mae_ms": 8.964285714285735
+    }
+  },
+  "noise_negative_clips": 8,
+  "noise_negative_false_events": 0,
+  "masked_loss_first_last": [
+    0.5914845317602158,
+    0.04011342488229275
+  ],
+  "separator_loss_first_last": [
+    0.1708869015177091,
+    0.0021689474136413387
+  ],
+  "separator_mean_sdr_improvement_db": 41.59064956372502,
+  "separator_max_reconstruction_error": 1.333835640826564e-07
+}

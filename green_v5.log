@@ -1,0 +1,15 @@
+test_blind_review_does_not_depend_on_timeline (test_v5.V5.test_blind_review_does_not_depend_on_timeline) ... ok
+test_compare_independent_reports (test_v5.V5.test_compare_independent_reports) ... ok
+test_late_contact_reports_signed_change (test_v5.V5.test_late_contact_reports_signed_change) ... ok
+test_media_decode_and_limit (test_v5.V5.test_media_decode_and_limit) ... ok
+test_missing_ref_not_missing_sound (test_v5.V5.test_missing_ref_not_missing_sound) ... ok
+test_pcm_partial_reads (test_v5.V5.test_pcm_partial_reads) ... ok
+test_stem_evidence (test_v5.V5.test_stem_evidence) ... ok
+test_stream_boundary_and_dedup (test_v5.V5.test_stream_boundary_and_dedup) ... ok
+test_stream_reject_after_finish (test_v5.V5.test_stream_reject_after_finish) ... ok
+test_wav_and_cli (test_v5.V5.test_wav_and_cli) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 3.701s
+
+OK

@@ -1,0 +1,14 @@
+test_fingerprint_eq (test_v3.V3.test_fingerprint_eq) ... ok
+test_fingerprint_stretch (test_v3.V3.test_fingerprint_stretch) ... ok
+test_masked_training (test_v3.V3.test_masked_training) ... ok
+test_mix_reproducible_and_labeled (test_v3.V3.test_mix_reproducible_and_labeled) ... ok
+test_quality (test_v3.V3.test_quality) ... ok
+test_silent_abstention (test_v3.V3.test_silent_abstention) ... ok
+test_split_guard (test_v3.V3.test_split_guard) ... ok
+test_stretch_preserves_pitch (test_v3.V3.test_stretch_preserves_pitch) ... ok
+test_untrained_encoder (test_v3.V3.test_untrained_encoder) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.164s
+
+OK

@@ -1,0 +1,13 @@
+test_end_to_end_and_mcp (test_v9.TestV9.test_end_to_end_and_mcp) ... ok
+test_filterbank (test_v9.TestV9.test_filterbank) ... ok
+test_frequency (test_v9.TestV9.test_frequency) ... ok
+test_fusion_calibration (test_v9.TestV9.test_fusion_calibration) ... ok
+test_gain_antiphase (test_v9.TestV9.test_gain_antiphase) ... ok
+test_memory (test_v9.TestV9.test_memory) ... ok
+test_modulation (test_v9.TestV9.test_modulation) ... ok
+test_short_silence (test_v9.TestV9.test_short_silence) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 2.372s
+
+OK

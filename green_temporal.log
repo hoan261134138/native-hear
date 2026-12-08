@@ -1,0 +1,18 @@
+test_alignment_one_to_one (test_engine.EngineTests.test_alignment_one_to_one) ... ok
+test_clipping (test_engine.EngineTests.test_clipping) ... ok
+test_invalid (test_engine.EngineTests.test_invalid) ... ok
+test_reference_under_music (test_engine.EngineTests.test_reference_under_music) ... ok
+test_silence_abstains (test_engine.EngineTests.test_silence_abstains) ... ok
+test_stereo_bass (test_engine.EngineTests.test_stereo_bass) ... ok
+test_train_own_model (test_engine.EngineTests.test_train_own_model) ... ok
+test_untrained_abstains (test_engine.EngineTests.test_untrained_abstains) ... ok
+test_asset_timing (test_temporal.TemporalTests.test_asset_timing) ... ok
+test_beat (test_temporal.TemporalTests.test_beat) ... ok
+test_missing_asset_not_silence (test_temporal.TemporalTests.test_missing_asset_not_silence) ... ok
+test_pitch_falling (test_temporal.TemporalTests.test_pitch_falling) ... ok
+test_pitch_rising (test_temporal.TemporalTests.test_pitch_rising) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.167s
+
+OK

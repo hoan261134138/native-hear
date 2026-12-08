@@ -1,0 +1,16 @@
+test_consensus (test_v14_no_training.Integrated.test_consensus) ... ok
+test_integrated (test_v14_no_training.Integrated.test_integrated) ... ok
+test_mcp (test_v14_no_training.Integrated.test_mcp) ... ok
+test_no_semantic_label (test_v14_no_training.Integrated.test_no_semantic_label) ... ok
+test_scoped (test_v14_no_training.Integrated.test_scoped) ... ok
+test_collision (test_v14_no_training.Transaction.test_collision) ... ok
+test_dry_run_rollback (test_v14_no_training.Transaction.test_dry_run_rollback) ... ok
+test_locked (test_v14_no_training.Transaction.test_locked) ... ok
+test_rollback_tamper (test_v14_no_training.Transaction.test_rollback_tamper) ... ok
+test_stale_snapshot (test_v14_no_training.Transaction.test_stale_snapshot) ... ok
+test_unresolved (test_v14_no_training.Transaction.test_unresolved) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 4.638s
+
+OK

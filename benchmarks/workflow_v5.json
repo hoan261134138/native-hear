@@ -1,0 +1,33 @@
+{
+  "fixture": "procedural 13.53s stereo with known noise-burst references, 22 expected events, one omitted, one shifted +80ms, one extra; corrected version uses exact intended events",
+  "offline_two_reviews_seconds": 26.353750741999647,
+  "offline_detection": {
+    "true_positives": 22,
+    "missed": 0,
+    "extra": 0,
+    "max_abs_start_error_ms": 0.0
+  },
+  "before_status_counts": {
+    "timing_discrepancy": 1,
+    "unmatched_expected": 1,
+    "within_frame": 20
+  },
+  "after_status_counts": {
+    "within_frame": 22
+  },
+  "omission_status": "unmatched_expected",
+  "late_event_error_ms": 80.00000000000007,
+  "unassigned_before": 1,
+  "unassigned_after": 0,
+  "stream_48k": {
+    "true_positives": 22,
+    "missed": 0,
+    "extra": 0,
+    "max_abs_start_error_ms": 0.0,
+    "processing_seconds": 1.719610702999944,
+    "audio_seconds": 13.5333125,
+    "peak_retained_samples_after_feed": 55104,
+    "lookahead_s": 0.2
+  },
+  "warning": "Synthetic references with simple backgrounds. Development container, not hardware capture, perceptual hearing, or Qwen benchmark."
+}

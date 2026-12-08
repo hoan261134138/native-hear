@@ -1,0 +1,22 @@
+test_antiphase (test_v8.TestV8.test_antiphase) ... ok
+test_attention (test_v8.TestV8.test_attention) ... ok
+test_calibration (test_v8.TestV8.test_calibration) ... ok
+test_contrastive_gradient (test_v8.TestV8.test_contrastive_gradient) ... ok
+test_end_to_end (test_v8.TestV8.test_end_to_end) ... FAIL
+test_frontend (test_v8.TestV8.test_frontend) ... ok
+test_short_and_silent (test_v8.TestV8.test_short_and_silent) ... ok
+test_temperature (test_v8.TestV8.test_temperature) ... ok
+
+======================================================================
+FAIL: test_end_to_end (test_v8.TestV8.test_end_to_end)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/NativeEar-v0.8/tests/test_v8.py", line 38, in test_end_to_end
+    model=root/'model.npz';meta=train(*paths[:3],model,epochs=8,alpha=.25);self.assertEqual(meta['calibration_count'],4);r=evaluate(model,paths[3]);self.assertGreaterEqual(r['top1_accuracy'],.75);self.assertEqual(r['count'],4);out=classify_file(root/'test-0.wav',model);self.assertIn('prediction_set',out)
+                                                                                                                                                    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0.5 not greater than or equal to 0.75
+
+----------------------------------------------------------------------
+Ran 8 tests in 1.667s
+
+FAILED (failures=1)

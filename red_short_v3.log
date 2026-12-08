@@ -1,0 +1,46 @@
+test_cli_pipeline (test_v3.V3.test_cli_pipeline) ... ok
+test_fingerprint_eq (test_v3.V3.test_fingerprint_eq) ... ok
+test_fingerprint_stretch (test_v3.V3.test_fingerprint_stretch) ... ok
+test_masked_training (test_v3.V3.test_masked_training) ... ok
+test_mix_reproducible_and_labeled (test_v3.V3.test_mix_reproducible_and_labeled) ... ok
+test_pitch_modified_retrieval (test_v3.V3.test_pitch_modified_retrieval) ... ok
+test_quality (test_v3.V3.test_quality) ... ok
+test_short_transform (test_v3.V3.test_short_transform) ... /opt/pyvenv/lib/python3.13/site-packages/scipy/signal/_spectral_py.py:1613: UserWarning: nperseg = 32 is greater than input length  = 12, using nperseg = 12
+  freqs, time, Zxx = _spectral_helper(x, x, fs, window, nperseg, noverlap,
+ERROR
+test_silent_abstention (test_v3.V3.test_silent_abstention) ... ok
+test_split_duplicate_guard (test_v3.V3.test_split_duplicate_guard) ... ok
+test_split_guard (test_v3.V3.test_split_guard) ... ok
+test_stretch_preserves_pitch (test_v3.V3.test_stretch_preserves_pitch) ... ok
+test_unrelated_noise (test_v3.V3.test_unrelated_noise) ... ok
+test_untrained_encoder (test_v3.V3.test_untrained_encoder) ... ok
+
+======================================================================
+ERROR: test_short_transform (test_v3.V3.test_short_transform)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/NativeEar-v0.3/tests/test_v3.py", line 52, in test_short_transform
+    self.assertEqual(e.stretch(np.ones(12),SR,1.2).shape,(10,1))
+                     ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/NativeEar-v0.3/ear_v3.py", line 19, in stretch
+    _,_,z=signal.stft(ch,nperseg=n,noverlap=n-hop,boundary='zeros',padded=True)
+          ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/pyvenv/lib/python3.13/site-packages/scipy/signal/_spectral_py.py", line 1613, in stft
+    freqs, time, Zxx = _spectral_helper(x, x, fs, window, nperseg, noverlap,
+                       ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                        nfft, detrend, return_onesided,
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                        scaling=scaling, axis=axis,
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                        mode='stft', boundary=boundary,
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                        padded=padded)
+                                        ^^^^^^^^^^^^^^
+  File "/opt/pyvenv/lib/python3.13/site-packages/scipy/signal/_spectral_py.py", line 2229, in _spectral_helper
+    raise ValueError('noverlap must be less than nperseg.')
+ValueError: noverlap must be less than nperseg.
+
+----------------------------------------------------------------------
+Ran 14 tests in 0.900s
+
+FAILED (errors=1)

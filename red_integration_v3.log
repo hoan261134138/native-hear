@@ -1,0 +1,25 @@
+test_cli_pipeline (test_v3.V3.test_cli_pipeline) ... ERROR
+test_fingerprint_eq (test_v3.V3.test_fingerprint_eq) ... ok
+test_fingerprint_stretch (test_v3.V3.test_fingerprint_stretch) ... ok
+test_masked_training (test_v3.V3.test_masked_training) ... ok
+test_mix_reproducible_and_labeled (test_v3.V3.test_mix_reproducible_and_labeled) ... ok
+test_pitch_modified_retrieval (test_v3.V3.test_pitch_modified_retrieval) ... ok
+test_quality (test_v3.V3.test_quality) ... ok
+test_silent_abstention (test_v3.V3.test_silent_abstention) ... ok
+test_split_guard (test_v3.V3.test_split_guard) ... ok
+test_stretch_preserves_pitch (test_v3.V3.test_stretch_preserves_pitch) ... ok
+test_unrelated_noise (test_v3.V3.test_unrelated_noise) ... ok
+test_untrained_encoder (test_v3.V3.test_untrained_encoder) ... ok
+
+======================================================================
+ERROR: test_cli_pipeline (test_v3.V3.test_cli_pipeline)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/NativeEar-v0.3/tests/test_v3.py", line 47, in test_cli_pipeline
+    import nativeear_v3 as cli
+ModuleNotFoundError: No module named 'nativeear_v3'
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.666s
+
+FAILED (errors=1)

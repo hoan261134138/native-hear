@@ -1,0 +1,18 @@
+test_actual_mcp_offline (test_v18_no_training.Advisory.test_actual_mcp_offline) ... ok
+test_bad_probs (test_v18_no_training.Advisory.test_bad_probs) ... ok
+test_hard_gates (test_v18_no_training.Advisory.test_hard_gates) ... ok
+test_inconsistent_gate (test_v18_no_training.Advisory.test_inconsistent_gate) ... ok
+test_local_default (test_v18_no_training.Advisory.test_local_default) ... ok
+test_mock_success (test_v18_no_training.Advisory.test_mock_success) ... ok
+test_optional_check (test_v18_no_training.Advisory.test_optional_check) ... ok
+test_permission_missing_key (test_v18_no_training.Advisory.test_permission_missing_key) ... ok
+test_redaction (test_v18_no_training.Advisory.test_redaction) ... ok
+test_stale_report (test_v18_no_training.Advisory.test_stale_report) ... ok
+test_transport_timeout (test_v18_no_training.Advisory.test_transport_timeout) ... ok
+test_unexpected_action (test_v18_no_training.Advisory.test_unexpected_action) ... ok
+test_weak_confidence (test_v18_no_training.Advisory.test_weak_confidence) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 4.314s
+
+OK

@@ -1,0 +1,29 @@
+test_alignment_one_to_one (test_engine.EngineTests.test_alignment_one_to_one) ... ok
+test_clipping (test_engine.EngineTests.test_clipping) ... ok
+test_invalid (test_engine.EngineTests.test_invalid) ... ok
+test_reference_under_music (test_engine.EngineTests.test_reference_under_music) ... ok
+test_silence_abstains (test_engine.EngineTests.test_silence_abstains) ... ok
+test_stereo_bass (test_engine.EngineTests.test_stereo_bass) ... ok
+test_train_own_model (test_engine.EngineTests.test_train_own_model) ... ok
+test_untrained_abstains (test_engine.EngineTests.test_untrained_abstains) ... ok
+test_temporal (unittest.loader._FailedTest.test_temporal) ... ERROR
+
+======================================================================
+ERROR: test_temporal (unittest.loader._FailedTest.test_temporal)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_temporal
+Traceback (most recent call last):
+  File "/usr/lib/python3.13/unittest/loader.py", line 396, in _find_test_path
+    module = self._get_module_from_name(name)
+  File "/usr/lib/python3.13/unittest/loader.py", line 339, in _get_module_from_name
+    __import__(name)
+    ~~~~~~~~~~^^^^^^
+  File "/mnt/data/NativeEar/tests/test_temporal.py", line 3, in <module>
+    from nativeear import pitch_direction, beat_candidates, audit_timeline
+ImportError: cannot import name 'pitch_direction' from 'nativeear' (/mnt/data/NativeEar/nativeear.py)
+
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.165s
+
+FAILED (errors=1)

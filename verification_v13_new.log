@@ -1,0 +1,19 @@
+test_clipping (test_v13_no_training.Edit.test_clipping) ... ok
+test_clock_gap (test_v13_no_training.Edit.test_clock_gap) ... ok
+test_extra_and_ambiguous (test_v13_no_training.Edit.test_extra_and_ambiguous) ... ok
+test_independent_after (test_v13_no_training.Edit.test_independent_after) ... ok
+test_mcp_isolated_roundtrip (test_v13_no_training.Edit.test_mcp_isolated_roundtrip) ... ok
+test_missing_reference_is_not_absence (test_v13_no_training.Edit.test_missing_reference_is_not_absence) ... ok
+test_same_file (test_v13_no_training.Edit.test_same_file) ... ok
+test_scope_and_invalid_intent (test_v13_no_training.Edit.test_scope_and_invalid_intent) ... ok
+test_signed_correction (test_v13_no_training.Edit.test_signed_correction) ... ok
+test_truncated_search (test_v13_no_training.Edit.test_truncated_search) ... ok
+test_uncertainty (test_v13_no_training.Edit.test_uncertainty) ... ok
+test_bad_header (test_v13_no_training.Production.test_bad_header) ... ok
+test_model_guard (test_v13_no_training.Production.test_model_guard) ... ok
+test_threads_and_isolated_error (test_v13_no_training.Production.test_threads_and_isolated_error) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 6.886s
+
+OK

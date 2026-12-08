@@ -1,0 +1,18 @@
+test_complex_clip (test_v16_no_training.CapCut.test_complex_clip) ... ok
+test_disposable_name (test_v16_no_training.CapCut.test_disposable_name) ... ok
+test_duplicate_identity (test_v16_no_training.CapCut.test_duplicate_identity) ... ok
+test_duplicate_json (test_v16_no_training.CapCut.test_duplicate_json) ... ok
+test_exact_after_and_unexpected (test_v16_no_training.CapCut.test_exact_after_and_unexpected) ... ok
+test_exact_snapshot (test_v16_no_training.CapCut.test_exact_snapshot) ... ok
+test_explicit_lock (test_v16_no_training.CapCut.test_explicit_lock) ... ok
+test_fps (test_v16_no_training.CapCut.test_fps) ... ok
+test_material_identity (test_v16_no_training.CapCut.test_material_identity) ... ok
+test_mcp (test_v16_no_training.CapCut.test_mcp) ... ok
+test_quantization (test_v16_no_training.CapCut.test_quantization) ... ok
+test_quantization_uncertainty (test_v16_no_training.CapCut.test_quantization_uncertainty) ... ok
+test_stale (test_v16_no_training.CapCut.test_stale) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 4.480s
+
+OK

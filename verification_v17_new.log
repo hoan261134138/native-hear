@@ -1,0 +1,19 @@
+test_duplicates_preserved (test_v17_no_training.Graph.test_duplicates_preserved) ... ok
+test_halfopen_and_invalid (test_v17_no_training.Graph.test_halfopen_and_invalid) ... ok
+test_no_namespace_collision (test_v17_no_training.Graph.test_no_namespace_collision) ... ok
+test_overlap_distinct (test_v17_no_training.Graph.test_overlap_distinct) ... ok
+test_same_asset_ambiguous (test_v17_no_training.Graph.test_same_asset_ambiguous) ... ok
+test_same_asset_unique_not_verified (test_v17_no_training.Graph.test_same_asset_unique_not_verified) ... ok
+test_stems_and_unknown_duration (test_v17_no_training.Graph.test_stems_and_unknown_duration) ... ok
+test_truncation (test_v17_no_training.Graph.test_truncation) ... ok
+test_actual_mcp_scene (test_v17_no_training.Pipeline.test_actual_mcp_scene) ... ok
+test_exact_transform_reuse (test_v17_no_training.Pipeline.test_exact_transform_reuse) ... ok
+test_full_profile (test_v17_no_training.Pipeline.test_full_profile) ... ok
+test_fusion_array_file_parity (test_v17_no_training.Pipeline.test_fusion_array_file_parity) ... ok
+test_neural_array_file_parity (test_v17_no_training.Pipeline.test_neural_array_file_parity) ... ok
+test_scene_integration_no_extra_mix_transform (test_v17_no_training.Pipeline.test_scene_integration_no_extra_mix_transform) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 7.612s
+
+OK

@@ -1,0 +1,15 @@
+{
+  "scope": "Windows isolated capture-dependency and disposable preview smoke; full NativeEar package not deployed",
+  "python": "3.13.9 x64",
+  "logical_processors": 12,
+  "physical_memory_bytes": 15915737088,
+  "d_drive_free_bytes_at_audit": 8713445376,
+  "preexisting_dependencies": {"numpy": true, "scipy": true, "mcp": true, "psutil": true, "torch": false, "pyaudiowpatch": false},
+  "capture_dependency_installed": "PyAudioWPatch 0.2.12.9 in separate target directory; no existing environment overwritten",
+  "wasapi": {"endpoint": "Realtek speaker loopback", "sample_rate": 48000, "channels": 2, "captured_frames": 120000, "marker_correlation": 0.9732848733953131, "marker_sample": 39842, "marker_detected": true, "raw_audio_saved": false, "clock_scope": "capture samples only; no editor timeline anchor", "capture_format": "PCM16", "standalone_probe_not_full_nativeear": true},
+  "capcut_preview": {"disposable_fixture": true, "approximate_ffmpeg_render_not_native_ui_playback": true, "video_duration_s": 2.0, "audio_stream_start_s": 0.0, "audio_stream_duration_s": 1.432993, "audio_decoded_samples": 63488, "audio_sample_rate": 44100, "audio_channels": 2, "audio_decoded_duration_s": 1.4396371882086167, "missing_stream_tail_s": 0.567007, "known_reference_start_s": 0.8333333333333334, "known_reference_similarity": 0.9658930063755138, "full_timeline_verified": false, "decision": "reanalyze", "sha256": "1CC847B8CCCB8A72B282DFD32B125A866B8FD3739EC0E20811E1B4C04F1E39BB"},
+  "audio_review_connector": "unavailable on this attempt; existing local FFmpeg used instead",
+  "training_runs": 0,
+  "new_model_api_calls": 0,
+  "existing_projects_modified": 0
+}

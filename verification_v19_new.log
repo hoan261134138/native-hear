@@ -1,0 +1,16 @@
+test_budget_and_mutable (test_v19_no_training.GraphChecks.test_budget_and_mutable) ... ok
+test_dependency_reuse_and_lazy (test_v19_no_training.GraphChecks.test_dependency_reuse_and_lazy) ... ok
+test_exact_cache (test_v19_no_training.GraphChecks.test_exact_cache) ... ok
+test_failure_not_cached (test_v19_no_training.GraphChecks.test_failure_not_cached) ... ok
+test_missing_and_cycle (test_v19_no_training.GraphChecks.test_missing_and_cycle) ... ok
+test_review_parity (test_v19_no_training.GraphChecks.test_review_parity) ... ok
+test_dual_encoder_forward_only (test_v19_no_training.NeuralInterfaces.test_dual_encoder_forward_only) ... ok
+test_fixed_pair_objective (test_v19_no_training.NeuralInterfaces.test_fixed_pair_objective) ... ok
+test_teacher_contract_no_fit (test_v19_no_training.NeuralInterfaces.test_teacher_contract_no_fit) ... ok
+test_exact_frontends (test_v19_no_training.SharedMono.test_exact_frontends) ... ok
+test_integrated_shared_mono_with_all_checkpoints (test_v19_no_training.SharedMono.test_integrated_shared_mono_with_all_checkpoints) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 1.941s
+
+OK

@@ -1,0 +1,280 @@
+{
+  "cases": 18,
+  "top1_correct": 17,
+  "tonal_correct": 9,
+  "noise_correct": 8,
+  "wall_s": 8.148928727000111,
+  "cases_detail": [
+    {
+      "label": "tonal_0",
+      "mode": "eq",
+      "top1_correct_within_50ms": true,
+      "top1": {
+        "asset": "tonal_0",
+        "start_s": 0.6,
+        "rate": 1.0,
+        "pitch_semitones": 0.0,
+        "votes": 14,
+        "coverage": 1.0,
+        "evidence": "spectral_landmark_candidate",
+        "resolution_s": 0.01
+      }
+    },
+    {
+      "label": "tonal_0",
+      "mode": "stretch",
+      "top1_correct_within_50ms": true,
+      "top1": {
+        "asset": "tonal_0",
+        "start_s": 0.6,
+        "rate": 1.15,
+        "pitch_semitones": 0.0,
+        "votes": 15,
+        "coverage": 1.0,
+        "evidence": "spectral_landmark_candidate",
+        "resolution_s": 0.01
+      }
+    },
+    {
+      "label": "tonal_0",
+      "mode": "pitch",
+      "top1_correct_within_50ms": true,
+      "top1": {
+        "asset": "tonal_0",
+        "start_s": 0.6,
+        "rate": 1.0,
+        "pitch_semitones": 2.0,
+        "votes": 14,
+        "coverage": 1.0,
+        "evidence": "spectral_landmark_candidate",
+        "resolution_s": 0.01
+      }
+    },
+    {
+      "label": "tonal_1",
+      "mode": "eq",
+      "top1_correct_within_50ms": true,
+      "top1": {
+        "asset": "tonal_1",
+        "start_s": 0.6,
+        "rate": 1.0,
+        "pitch_semitones": 0.0,
+        "votes": 14,
+        "coverage": 1.0,
+        "evidence": "spectral_landmark_candidate",
+        "resolution_s": 0.01
+      }
+    },
+    {
+      "label": "tonal_1",
+      "mode": "stretch",
+      "top1_correct_within_50ms": true,
+      "top1": {
+        "asset": "tonal_1",
+        "start_s": 0.6,
+        "rate": 1.15,
+        "pitch_semitones": 0.0,
+        "votes": 15,
+        "coverage": 0.75,
+        "evidence": "spectral_landmark_candidate",
+        "resolution_s": 0.01
+      }
+    },
+    {
+      "label": "tonal_1",
+      "mode": "pitch",
+      "top1_correct_within_50ms": true,
+      "top1": {
+        "asset": "tonal_1",
+        "start_s": 0.6,
+        "rate": 1.0,
+        "pitch_semitones": 2.0,
+        "votes": 20,
+        "coverage": 1.0,
+        "evidence": "spectral_landmark_candidate",
+        "resolution_s": 0.01
+      }
+    },
+    {
+      "label": "tonal_2",
+      "mode": "eq",
+      "top1_correct_within_50ms": true,
+      "top1": {
+        "asset": "tonal_2",
+        "start_s": 0.6,
+        "rate": 1.0,
+        "pitch_semitones": 0.0,
+        "votes": 14,
+        "coverage": 1.0,
+        "evidence": "spectral_landmark_candidate",
+        "resolution_s": 0.01
+      }
+    },
+    {
+      "label": "tonal_2",
+      "mode": "stretch",
+      "top1_correct_within_50ms": true,
+      "top1": {
+        "asset": "tonal_2",
+        "start_s": 0.6,
+        "rate": 1.15,
+        "pitch_semitones": 0.0,
+        "votes": 15,
+        "coverage": 1.0,
+        "evidence": "spectral_landmark_candidate",
+        "resolution_s": 0.01
+      }
+    },
+    {
+      "label": "tonal_2",
+      "mode": "pitch",
+      "top1_correct_within_50ms": true,
+      "top1": {
+        "asset": "tonal_2",
+        "start_s": 0.61,
+        "rate": 1.0,
+        "pitch_semitones": 2.0,
+        "votes": 14,
+        "coverage": 1.0,
+        "evidence": "spectral_landmark_candidate",
+        "resolution_s": 0.01
+      }
+    },
+    {
+      "label": "noise_0",
+      "mode": "eq",
+      "top1_correct_within_50ms": true,
+      "top1": {
+        "asset": "noise_0",
+        "start_s": 0.6,
+        "rate": 1.0,
+        "pitch_semitones": 0.0,
+        "votes": 5069,
+        "coverage": 0.22273486246594604,
+        "evidence": "spectral_landmark_candidate",
+        "resolution_s": 0.01
+      }
+    },
+    {
+      "label": "noise_0",
+      "mode": "stretch",
+      "top1_correct_within_50ms": true,
+      "top1": {
+        "asset": "noise_0",
+        "start_s": 0.6,
+        "rate": 1.15,
+        "pitch_semitones": 0.0,
+        "votes": 2738,
+        "coverage": 0.17964700478971196,
+        "evidence": "spectral_landmark_candidate",
+        "resolution_s": 0.01
+      }
+    },
+    {
+      "label": "noise_0",
+      "mode": "pitch",
+      "top1_correct_within_50ms": true,
+      "top1": {
+        "asset": "noise_0",
+        "start_s": 0.61,
+        "rate": 1.15,
+        "pitch_semitones": 2.0,
+        "votes": 2139,
+        "coverage": 0.18114837398373984,
+        "evidence": "spectral_landmark_candidate",
+        "resolution_s": 0.01
+      }
+    },
+    {
+      "label": "noise_1",
+      "mode": "eq",
+      "top1_correct_within_50ms": false,
+      "top1": {
+        "asset": "tonal_0",
+        "start_s": 0.52,
+        "rate": 1.15,
+        "pitch_semitones": 2.0,
+        "votes": 5,
+        "coverage": 0.3333333333333333,
+        "evidence": "spectral_landmark_candidate",
+        "resolution_s": 0.01
+      }
+    },
+    {
+      "label": "noise_1",
+      "mode": "stretch",
+      "top1_correct_within_50ms": true,
+      "top1": {
+        "asset": "noise_1",
+        "start_s": 0.6,
+        "rate": 1.15,
+        "pitch_semitones": 0.0,
+        "votes": 1563,
+        "coverage": 0.1568804576934658,
+        "evidence": "spectral_landmark_candidate",
+        "resolution_s": 0.01
+      }
+    },
+    {
+      "label": "noise_1",
+      "mode": "pitch",
+      "top1_correct_within_50ms": true,
+      "top1": {
+        "asset": "noise_1",
+        "start_s": 0.59,
+        "rate": 1.15,
+        "pitch_semitones": 2.0,
+        "votes": 1352,
+        "coverage": 0.17315573770491804,
+        "evidence": "spectral_landmark_candidate",
+        "resolution_s": 0.01
+      }
+    },
+    {
+      "label": "noise_2",
+      "mode": "eq",
+      "top1_correct_within_50ms": true,
+      "top1": {
+        "asset": "noise_2",
+        "start_s": 0.61,
+        "rate": 1.15,
+        "pitch_semitones": 0.0,
+        "votes": 1378,
+        "coverage": 0.20008712066211704,
+        "evidence": "spectral_landmark_candidate",
+        "resolution_s": 0.01
+      }
+    },
+    {
+      "label": "noise_2",
+      "mode": "stretch",
+      "top1_correct_within_50ms": true,
+      "top1": {
+        "asset": "noise_2",
+        "start_s": 0.59,
+        "rate": 1.15,
+        "pitch_semitones": 0.0,
+        "votes": 1106,
+        "coverage": 0.1605924205023958,
+        "evidence": "spectral_landmark_candidate",
+        "resolution_s": 0.01
+      }
+    },
+    {
+      "label": "noise_2",
+      "mode": "pitch",
+      "top1_correct_within_50ms": true,
+      "top1": {
+        "asset": "noise_2",
+        "start_s": 0.6,
+        "rate": 1.0,
+        "pitch_semitones": 2.0,
+        "votes": 1289,
+        "coverage": 0.13824538824538823,
+        "evidence": "spectral_landmark_candidate",
+        "resolution_s": 0.01
+      }
+    }
+  ],
+  "note": "Generated reference fixtures, known transformation hypotheses. Not real sound effects or CapCut; top1 only, no precision estimate."
+}

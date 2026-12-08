@@ -1,0 +1,45 @@
+{
+  "scope": "synthetic stereo 48 kHz, four frontend computations only, not full review or actual Windows hardware, alternating order, 1 warmup + 5 measured repetitions, no training",
+  "results": {
+    "2s": {
+      "original_seconds": [
+        0.04350912000154494,
+        0.04454911200082279,
+        0.04672847699839622,
+        0.04696835100185126,
+        0.048494245998881524
+      ],
+      "shared_seconds": [
+        0.032386425002187025,
+        0.03224074799800292,
+        0.02779023300172412,
+        0.029099980001774384,
+        0.030575690001569455
+      ],
+      "original_median_s": 0.04672847699839622,
+      "shared_median_s": 0.030575690001569455,
+      "speedup": 1.528288551983541,
+      "exact_output_match": true
+    },
+    "8s": {
+      "original_seconds": [
+        0.15998967699852074,
+        0.15961945399976685,
+        0.16481522800313542,
+        0.1668233769996732,
+        0.15200765899862745
+      ],
+      "shared_seconds": [
+        0.10865887999898405,
+        0.09679939900161116,
+        0.09549894399970071,
+        0.08797032599977683,
+        0.09349408399793901
+      ],
+      "original_median_s": 0.15998967699852074,
+      "shared_median_s": 0.09549894399970071,
+      "speedup": 1.6753031007235235,
+      "exact_output_match": true
+    }
+  }
+}

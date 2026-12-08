@@ -1,0 +1,21 @@
+test_legacy_and_mismatch (test_v15_no_training.Catalog.test_legacy_and_mismatch) ... ok
+test_mcp_catalog (test_v15_no_training.Catalog.test_mcp_catalog) ... ok
+test_token_family (test_v15_no_training.Catalog.test_token_family) ... ok
+test_unknown_family (test_v15_no_training.Catalog.test_unknown_family) ... ok
+test_bounded_roundtrip (test_v15_no_training.Runtime.test_bounded_roundtrip) ... ok
+test_cancellation (test_v15_no_training.Runtime.test_cancellation) ... ok
+test_child_cleanup (test_v15_no_training.Runtime.test_child_cleanup) ... ok
+test_input_limit (test_v15_no_training.Runtime.test_input_limit) ... ok
+test_limit_validation (test_v15_no_training.Runtime.test_limit_validation) ... ok
+test_mcp_cancellation (test_v15_no_training.Runtime.test_mcp_cancellation) ... ok
+test_memory_limit_blocks_oversized_allocation (test_v15_no_training.Runtime.test_memory_limit_blocks_oversized_allocation) ... ok
+test_output_limit (test_v15_no_training.Runtime.test_output_limit) ... ok
+test_process_failure (test_v15_no_training.Runtime.test_process_failure) ... ok
+test_smoke (test_v15_no_training.Runtime.test_smoke) ... ok
+test_timeout (test_v15_no_training.Runtime.test_timeout) ... ok
+test_worker_memory_cap (test_v15_no_training.Runtime.test_worker_memory_cap) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 12.945s
+
+OK

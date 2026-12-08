@@ -1,0 +1,38 @@
+{
+  "scope": "synthetic CPU wall-time check on development container only; 1 warmup + 3 measured repetitions per case/version; no model training or real audio benchmark",
+  "threads": 2,
+  "results": {
+    "five_sec_stereo_with_reference": {
+      "baseline_seconds": [
+        0.4093430970006011,
+        0.4034903609990579,
+        0.41061395299948344
+      ],
+      "new_seconds": [
+        0.4659289169994736,
+        0.4789156789993285,
+        0.48029473800124833
+      ],
+      "baseline_median_s": 0.4093430970006011,
+      "new_median_s": 0.4789156789993285,
+      "speedup": 0.8547289532384991,
+      "baseline_fields_exact_digest_match": true
+    },
+    "eight_sec_48khz_stereo": {
+      "baseline_seconds": [
+        1.3244981729985739,
+        1.4004926679990604,
+        1.326838721999593
+      ],
+      "new_seconds": [
+        0.635750179999377,
+        0.6960446320008487,
+        0.6417402520000905
+      ],
+      "baseline_median_s": 1.326838721999593,
+      "new_median_s": 0.6417402520000905,
+      "speedup": 2.0675635007532702,
+      "baseline_fields_exact_digest_match": true
+    }
+  }
+}

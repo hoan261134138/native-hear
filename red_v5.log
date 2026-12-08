@@ -1,0 +1,21 @@
+test_v5 (unittest.loader._FailedTest.test_v5) ... ERROR
+
+======================================================================
+ERROR: test_v5 (unittest.loader._FailedTest.test_v5)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_v5
+Traceback (most recent call last):
+  File "/usr/lib/python3.13/unittest/loader.py", line 396, in _find_test_path
+    module = self._get_module_from_name(name)
+  File "/usr/lib/python3.13/unittest/loader.py", line 339, in _get_module_from_name
+    __import__(name)
+    ~~~~~~~~~~^^^^^^
+  File "/mnt/data/NativeEar-v0.5/tests/test_v5.py", line 5, in <module>
+    from nativeear_v5 import review_array,StreamReview,decode_media,compare_reports,read_pcm,review_file,stem_evidence
+ModuleNotFoundError: No module named 'nativeear_v5'
+
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+FAILED (errors=1)

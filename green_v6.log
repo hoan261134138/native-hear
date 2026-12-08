@@ -1,0 +1,14 @@
+test_audio_evidence_opt_in_and_pcm (test_v6.V6.test_audio_evidence_opt_in_and_pcm) ... ok
+test_blind_pack_and_score (test_v6.V6.test_blind_pack_and_score) ... ok
+test_clock_mapping_requires_valid_anchor (test_v6.V6.test_clock_mapping_requires_valid_anchor) ... ok
+test_duplicate_and_unknown_predictions_rejected (test_v6.V6.test_duplicate_and_unknown_predictions_rejected) ... ok
+test_missing_submission_is_not_perfect (test_v6.V6.test_missing_submission_is_not_perfect) ... ok
+test_preflight_actual_assets_and_boundaries (test_v6.V6.test_preflight_actual_assets_and_boundaries) ... ok
+test_real_stdio_roundtrip (test_v6.V6.test_real_stdio_roundtrip) ... ok
+test_scope_and_manifest (test_v6.V6.test_scope_and_manifest) ... ok
+test_symlink_escape (test_v6.V6.test_symlink_escape) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 2.357s
+
+OK
