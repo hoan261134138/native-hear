@@ -117,3 +117,7 @@ The transform cache now rejects reversibly read-only NumPy-owned inputs and requ
 ## v0.31 — graph-retained NumPy array reporting
 
 `Graph.report()` now traverses executed outputs' mappings, sequences and dataclasses to report unique NumPy backing allocations overall and per stage, including shared-view deduplication and opaque-type caveats. This is retained-array observability, not peak memory or a cap; temporary/native/opaque memory and graph value reclamation remain open under R2-02. See `ENGINEERING_V31.md`.
+
+## v0.32 — decoder-split-independent attack blocks
+
+Added opt-in `ChunkedSpectralAttackAnalyzer`, which normalizes arbitrary decoder chunking to fixed blocks anchored at stream origin and uses actual contiguous pre/post context. It rejects gaps/metadata changes, prunes buffered PCM and reports queue bytes. Regression tests compare exact outputs across varied decoder split points. This is partition invariance under the same fixed-block schedule, not whole-record parity; integrated review remains array-based and the 20-second cap remains. See `ENGINEERING_V32.md`.

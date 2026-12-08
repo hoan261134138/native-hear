@@ -162,6 +162,96 @@ def spectral_attacks_v21(x,sr=None,pre_roll=None,post_roll=None):
     return {'detector_version':'v0.21','candidates_s':candidates,'boundary_candidates':boundary_candidates,'times_s':grid-analysis_offset/sr,'novelty':novelty,'resolution_s':hop/sr,'boundary_status':boundary_status,'left_boundary_uncertain':not sufficient_context,'pre_roll_samples':offset,'required_pre_roll_samples':required_pre_roll,'left_unobserved_support_s':left_unobserved_samples/sr,'frame_grid_origin_sample':grid_origin_sample-grid_padding,'frame_grid_hop_samples':hop,'post_roll_samples':len(post_context),'right_boundary_status':right_boundary_status,'analysis_padding':'zero_extension_for_centered_windows','warning':'Spectral attack candidates; centered windows can precede physical contact. Pre/post-roll continuity is based on decoder stream identity and sample indexes; edge candidates remain censored, not confirmed physical onsets.'}
 
 
+class ChunkedSpectralAttackAnalyzer:
+    """Analyze fixed sample-anchored blocks independent of decoder chunk splits."""
+    def __init__(self,sample_rate,stream_id,*,block_samples=None,context_samples=None):
+        if type(sample_rate) is not int or not 1<=sample_rate<=768000:
+            raise ValueError('sample rate must be a positive integer')
+        if not isinstance(stream_id,str) or not stream_id:
+            raise ValueError('known stream identity is required')
+        minimum_context=max(1,round(sample_rate*.04))
+        if block_samples is None:block_samples=sample_rate
+        if context_samples is None:context_samples=round(sample_rate*.1)
+        if type(block_samples) is not int or block_samples<1:
+            raise ValueError('block_samples must be a positive integer')
+        if type(context_samples) is not int or not minimum_context<=context_samples<=5*sample_rate:
+            raise ValueError('context_samples must cover detector support and be at most five seconds')
+        self.sample_rate=sample_rate;self.stream_id=stream_id
+        self.block_samples=block_samples;self.context_samples=context_samples
+        self._chunks=[];self._origin=None;self._next_sample=None;self._end_sample=None
+        self._channels=None;self._dtype=None;self._finished=False;self._peak_buffered_bytes=0
+
+    def resource_report(self):
+        buffered_bytes=sum(chunk.samples.nbytes for chunk in self._chunks)
+        buffered_samples=sum(len(chunk.samples) for chunk in self._chunks)
+        return {'buffered_pcm_bytes':buffered_bytes,'buffered_pcm_samples':buffered_samples,'peak_buffered_pcm_bytes':self._peak_buffered_bytes,'block_samples':self.block_samples,'context_samples':self.context_samples,'note':'Counts internal PCM chunks only; excludes caller-owned input and temporary detector working memory.'}
+
+    def _extract(self,start,end):
+        if start<self._origin or end>self._end_sample or end<=start:
+            raise ValueError('requested context is outside buffered PCM coverage')
+        parts=[];cursor=start
+        for chunk in self._chunks:
+            left=max(start,chunk.start_sample);right=min(end,chunk.end_sample)
+            if right<=left:continue
+            if left!=cursor:raise ValueError('buffered PCM coverage is discontinuous')
+            parts.append(chunk.samples[left-chunk.start_sample:right-chunk.start_sample])
+            cursor=right
+            if cursor==end:break
+        if cursor!=end:raise ValueError('requested context is not fully buffered')
+        return parts[0] if len(parts)==1 else np.concatenate(parts,axis=0)
+
+    def _prune(self):
+        keep_from=max(self._origin,self._next_sample-self.context_samples)
+        kept=[]
+        for chunk in self._chunks:
+            if chunk.end_sample<=keep_from:continue
+            if chunk.start_sample<keep_from:
+                kept.append(PCMChunk(chunk.samples[keep_from-chunk.start_sample:],self.sample_rate,keep_from,stream_id=self.stream_id))
+            else:
+                kept.append(chunk)
+        self._chunks=kept
+
+    def _analyze(self,end_sample,with_post_roll):
+        start=self._next_sample
+        target=PCMChunk(self._extract(start,end_sample),self.sample_rate,start,stream_id=self.stream_id)
+        pre_start=max(self._origin,start-self.context_samples)
+        pre=PCMChunk(self._extract(pre_start,start),self.sample_rate,pre_start,stream_id=self.stream_id) if pre_start<start else None
+        post_end=end_sample+self.context_samples if with_post_roll else end_sample
+        post=PCMChunk(self._extract(end_sample,post_end),self.sample_rate,end_sample,stream_id=self.stream_id) if with_post_roll else None
+        report=spectral_attacks_v21(target,pre_roll=pre,post_roll=post)
+        report['stream_block_start_sample']=start
+        report['stream_block_end_sample']=end_sample
+        report['stream_blocks_partition_independent']=True
+        self._next_sample=end_sample
+        self._prune()
+        return report
+
+    def feed(self,chunk):
+        if self._finished:raise ValueError('analyzer is already finished')
+        if not isinstance(chunk,PCMChunk):raise ValueError('feed requires a PCMChunk')
+        if chunk.stream_id!=self.stream_id or chunk.sample_rate!=self.sample_rate:
+            raise ValueError('PCM stream identity and sample rate must remain constant')
+        if self._origin is None:
+            self._origin=chunk.start_sample;self._next_sample=chunk.start_sample;self._end_sample=chunk.start_sample
+            self._channels=chunk.samples.shape[1];self._dtype=chunk.samples.dtype
+        if chunk.start_sample!=self._end_sample:
+            raise ValueError('PCM chunks must be contiguous and ordered')
+        if chunk.samples.shape[1]!=self._channels or chunk.samples.dtype!=self._dtype:
+            raise ValueError('PCM channel count and dtype must remain constant')
+        self._chunks.append(chunk);self._end_sample=chunk.end_sample
+        self._peak_buffered_bytes=max(self._peak_buffered_bytes,sum(c.samples.nbytes for c in self._chunks))
+        reports=[]
+        while self._end_sample>=self._next_sample+self.block_samples+self.context_samples:
+            reports.append(self._analyze(self._next_sample+self.block_samples,True))
+        return reports
+
+    def finish(self):
+        if self._finished:raise ValueError('analyzer is already finished')
+        self._finished=True
+        if self._origin is None or self._next_sample==self._end_sample:return []
+        return [self._analyze(self._end_sample,False)]
+
+
 def rhythm_grid(x,sr):
     return _rhythm_grid_from_attacks(spectral_attacks(x,sr))
 

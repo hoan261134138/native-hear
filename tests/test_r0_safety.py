@@ -11,7 +11,7 @@ from unittest.mock import patch
 import numpy as np
 from scipy.io import wavfile
 
-from advanced import spectral_attacks, spectral_attacks_v20, spectral_attacks_v21
+from advanced import ChunkedSpectralAttackAnalyzer, spectral_attacks, spectral_attacks_v20, spectral_attacks_v21
 from nativeear import analyze, audio, features, read_wav
 from nativeear_v11 import partition_source_candidates, preserve_unassigned_residual
 from nativeear_v5 import _run, decode_media, iter_decode_media
@@ -111,6 +111,60 @@ class R0Safety(unittest.TestCase):
         wrong=PCMChunk(np.zeros((sr//10,1)),sr,current.end_sample+1,stream_id=stream_id)
         with self.assertRaises(ValueError):
             spectral_attacks_v21(current,post_roll=wrong)
+
+    def test_chunked_attack_results_ignore_decoder_split_points(self):
+        sr=16000;stream_id="split-independent";block=sr//2;context=sr//10
+        t=np.arange(sr*1.35)/sr
+        x=np.zeros(len(t),dtype=np.float32)
+        for onset,amplitude,frequency in ((.37,.3,440),(.92,.12,880)):
+            active=t>=onset
+            x[active]+=amplitude*np.sin(2*np.pi*frequency*(t[active]-onset))
+
+        def analyze(split_points):
+            detector=ChunkedSpectralAttackAnalyzer(sr,stream_id,block_samples=block,context_samples=context)
+            bounds=[0,*split_points,len(x)];reports=[]
+            for start,end in zip(bounds,bounds[1:]):
+                chunk=PCMChunk(x[start:end,None],sr,start,stream_id=stream_id)
+                reports.extend(detector.feed(chunk))
+            reports.extend(detector.finish())
+            return reports
+
+        left=analyze([sr//7,sr*3//5])
+        right=analyze([sr//3,sr*4//5])
+        fine=analyze(list(range(257,len(x),257)))
+        for variant in (right,fine):
+            self.assertEqual(len(left),len(variant))
+            for a,b in zip(left,variant):
+                self.assertEqual((a["stream_block_start_sample"],a["stream_block_end_sample"]),
+                                 (b["stream_block_start_sample"],b["stream_block_end_sample"]))
+                self.assertEqual(a["candidates_s"],b["candidates_s"])
+                self.assertEqual(a["boundary_candidates"],b["boundary_candidates"])
+                np.testing.assert_array_equal(a["times_s"],b["times_s"])
+                np.testing.assert_array_equal(a["novelty"],b["novelty"])
+        self.assertTrue(any(abs(candidate-.37)<.02 for report in left for candidate in report["candidates_s"]))
+
+    def test_chunked_analyzer_rejects_gaps_and_reuse_after_finish(self):
+        sr=16000;analyzer=ChunkedSpectralAttackAnalyzer(sr,"strict-stream",block_samples=sr//2,context_samples=sr//10)
+        first=PCMChunk(np.zeros((100,1)),sr,0,stream_id="strict-stream")
+        analyzer.feed(first)
+        with self.assertRaisesRegex(ValueError,"contiguous"):
+            analyzer.feed(PCMChunk(np.zeros((100,1)),sr,101,stream_id="strict-stream"))
+        analyzer.finish()
+        with self.assertRaisesRegex(ValueError,"finished"):
+            analyzer.feed(PCMChunk(np.zeros((100,1)),sr,100,stream_id="strict-stream"))
+
+    def test_chunked_analyzer_reports_bounded_internal_pcm(self):
+        sr=16000;block=sr//2;context=sr//10;size=257
+        analyzer=ChunkedSpectralAttackAnalyzer(sr,"bounded-stream",block_samples=block,context_samples=context)
+        total=sr*2;position=0
+        while position<total:
+            end=min(total,position+size)
+            analyzer.feed(PCMChunk(np.zeros((end-position,1),dtype=np.float32),sr,position,stream_id="bounded-stream"))
+            position=end
+        analyzer.finish();resources=analyzer.resource_report()
+        self.assertLessEqual(resources["buffered_pcm_samples"],context)
+        self.assertLessEqual(resources["peak_buffered_pcm_bytes"],(block+2*context+size)*4)
+        self.assertEqual(resources["buffered_pcm_bytes"],context*4)
 
     def test_short_pre_roll_does_not_confirm_events_inside_missing_window(self):
         sr=48000;stream_id='short-pre-roll'
