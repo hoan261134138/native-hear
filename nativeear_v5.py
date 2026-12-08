@@ -2,7 +2,7 @@
 No downloaded weights, no automatic recording or editing, no network inference.
 """
 from __future__ import annotations
-import argparse, json, math, subprocess, sys, time, shutil
+import argparse, json, math, subprocess, sys, time, shutil, wave
 from pathlib import Path
 from threading import Event, Thread, Timer
 from uuid import uuid4
@@ -86,6 +86,37 @@ def _normalize_wav_chunk(values):
         return values.astype(np.float64,copy=False)
     raise ValueError('unsupported WAV PCM sample format')
 
+def _iter_pcm_wav_chunks(wav,sample_rate,channels,width,frame_count,max_seconds,chunk_frames,stream_id):
+    if not 8000<=sample_rate<=192000 or not 1<=channels<=2:
+        raise ValueError('only native mono/stereo WAV at integer rates 8–192 kHz is supported')
+    if width not in (1,2,3,4):
+        raise ValueError('bounded WAV fallback supports integer PCM widths from 8 to 32 bits')
+    if frame_count>math.floor(max_seconds*sample_rate):
+        raise ValueError('audio exceeds duration limit; supply a shorter segment')
+    frame_bytes=channels*width
+    start=0
+    while start<frame_count:
+        count=min(chunk_frames,frame_count-start)
+        raw=wav.readframes(count)
+        if len(raw)!=count*frame_bytes:
+            raise ValueError('WAV data ended before its declared frame count')
+        if width==1:
+            values=(np.frombuffer(raw,dtype=np.uint8).astype(np.float64)-128)/128
+        elif width==2:
+            values=np.frombuffer(raw,dtype='<i2').astype(np.float64)/32768
+        elif width==3:
+            packed=np.frombuffer(raw,dtype=np.uint8).reshape(-1,3).astype(np.int32)
+            integers=packed[:,0]|(packed[:,1]<<8)|(packed[:,2]<<16)
+            integers=(integers^0x800000)-0x800000
+            values=integers.astype(np.float64)/8388608
+        else:
+            values=np.frombuffer(raw,dtype='<i4').astype(np.float64)/2147483648
+        samples=audio(values.reshape(count,channels),sample_rate)
+        yield PCMChunk(samples,sample_rate,start,stream_id=stream_id)
+        start+=count
+    if wav.readframes(1):
+        raise ValueError('WAV contains more frames than declared')
+
 def iter_decode_media(path,max_seconds=MAX_SECONDS,*,chunk_frames=DECODE_CHUNK_FRAMES):
     """Yield bounded decoded PCM chunks with sample coordinates and explicit coverage.
 
@@ -99,8 +130,18 @@ def iter_decode_media(path,max_seconds=MAX_SECONDS,*,chunk_frames=DECODE_CHUNK_F
         if p.stat().st_size>max_seconds*192000*2*8+1048576:raise ValueError('WAV exceeds bounded input size')
         try:
             sr,raw=wavfile.read(p,mmap=True)
-        except (ValueError,TypeError):
-            sr,raw=wavfile.read(p)
+        except (ValueError,TypeError,NotImplementedError):
+            try:
+                with wave.open(str(p),'rb') as wav:
+                    params=wav.getparams()
+                    if params.comptype!='NONE':
+                        raise ValueError('compressed WAV is unsupported by the bounded WAV fallback')
+                    yield from _iter_pcm_wav_chunks(wav,params.framerate,params.nchannels,
+                                                    params.sampwidth,params.nframes,max_seconds,
+                                                    chunk_frames,stream_id)
+                    return
+            except (wave.Error,EOFError) as exc:
+                raise ValueError(f'WAV cannot be decoded by the bounded PCM fallback: {exc}') from exc
         if type(sr) is not int or not 8000<=sr<=192000:
             raise ValueError('only native audio at integer rates 8–192 kHz is supported')
         if raw.ndim==1:raw=raw[:,None]

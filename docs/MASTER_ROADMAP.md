@@ -85,3 +85,7 @@ R0 added strict sample-rate/input contracts, finite short-input features, a vers
 ## v0.23 — adaptive RMS onset and immutable PCM backing
 
 The RMS detector now excludes the artificial first novelty value, applies a median/MAD floor, and requires candidates to clear a trailing local RMS-level threshold. This preserves a synthetic weak transient after a loud one while rejecting a steady-tone fixture; it is a controlled regression improvement, not a general accuracy claim. PCM chunks now expose arrays backed by immutable `bytes`, closing write-flag escalation. The explicit `librosa` source review and ISC licensing decision are recorded in `UPSTREAM_SOURCES.md`; no code or dependency was added. Cumulative regression and bounded resource measurements are recorded in `ENGINEERING_V23.md`. End-to-end chunk analysis remains the next unblocked R1 task.
+
+## v0.24 — bounded integer PCM WAV fallback
+
+SciPy's mmap-incompatible packed 24-bit PCM no longer triggers a whole-file read. The fallback uses standard-library `wave` iteration and decodes 8/16/24/32-bit uncompressed integer PCM in bounded frame chunks; unsupported/compressed fallback formats fail explicitly. Exact integer-normalization fixtures and a synthetic bounded-allocation run passed. No duration cap was increased. See `ENGINEERING_V24.md`, `UPSTREAM_SOURCES.md` and `PROGRESS.md`.

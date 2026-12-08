@@ -38,4 +38,4 @@ The approximately 18% p50 construction cost is accepted to enforce immutability;
 
 ## Remaining work
 
-The 20-second limit remains. Analysis still consumes complete arrays; the WAV fallback can load a full file when memory mapping is unsupported; decoded sample indexes do not prove presentation-time continuity; and FFmpeg, Torch forward-only, Windows device capture, deployment and disposable CapCut integration checks remain outstanding. Continue R1 with bounded WAV fallback decoding and chunk-aware global-frame processing before raising any duration limit.
+The 20-second limit remains. Analysis still consumes complete arrays; decoded sample indexes do not prove presentation-time continuity; and FFmpeg, Torch forward-only, Windows device capture, deployment and disposable CapCut integration checks remain outstanding. At the v0.23 checkpoint, bounded fallback for WAV formats unsupported by memory mapping was the next R1 task; see `ENGINEERING_V24.md` for its implementation and measurements.

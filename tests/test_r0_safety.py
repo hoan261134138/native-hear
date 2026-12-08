@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import wave
 from pathlib import Path
 from unittest.mock import patch
 
@@ -205,6 +206,25 @@ class R0Safety(unittest.TestCase):
             self.assertEqual(chunks[-1].end_sample, len(source))
             with self.assertRaises(ValueError):
                 decode_media(path, max_seconds=.4)
+
+    def test_packed_24bit_wav_fallback_is_chunked_and_normalized(self):
+        values=np.array([[-8388608,-1],[0,1],[8388607,-12345],[123456,-654321]],dtype=np.int64)
+        unsigned=values&0xffffff
+        raw=np.stack((unsigned&255,(unsigned>>8)&255,(unsigned>>16)&255),axis=-1).astype(np.uint8).tobytes()
+        with tempfile.TemporaryDirectory() as d:
+            path=Path(d)/'pcm24.wav'
+            with wave.open(str(path),'wb') as writer:
+                writer.setparams((2,3,48000,len(values),'NONE','not compressed'))
+                writer.writeframes(raw)
+            with patch('nativeear_v5.wavfile.read',wraps=wavfile.read) as read:
+                chunks=list(iter_decode_media(path,chunk_frames=2))
+            self.assertEqual(read.call_count,1)
+            self.assertTrue(read.call_args.kwargs['mmap'])
+            self.assertEqual([len(c.samples) for c in chunks],[2,2])
+            expected=values.astype(np.float64)/8388608
+            np.testing.assert_array_equal(np.concatenate([c.samples for c in chunks]),expected)
+            with self.assertRaisesRegex(ValueError,'duration limit'):
+                list(iter_decode_media(path,max_seconds=.00001,chunk_frames=2))
 
     def test_ffmpeg_decode_reads_bounded_chunks_and_cleans_up_on_limit(self):
         class FakeProcess:

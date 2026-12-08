@@ -1,4 +1,13 @@
-# NativeEar v0.23 progress
+# NativeEar v0.24 progress
+
+## v0.24 verified batch
+
+- Removed the complete-file SciPy retry when WAV memory mapping is unsupported. Bounded fallback decoding uses Python `wave` with integer PCM widths 8/16/24/32 and explicit format/duration validation.
+- Packed 24-bit sign extension and normalization pass extrema/zero fixtures; 4-frame stereo data is emitted as two 2-frame chunks exactly matching expected float64 values. The test confirms SciPy is called only with `mmap=True`.
+- Focused safety/PCM/packet/bridge suite: 26 tests run, 25 passed, 1 FFmpeg-dependent skip. Cumulative base-only suite: 142 passed, 2 FFmpeg-dependent skips.
+- Linux synthetic 10-second 48 kHz stereo 24-bit WAV, 5 runs with 4,096-frame chunks: p50 18.95 ms, p95 19.28 ms, median Python-traced peak 0.41 MiB. This is a generated silent fixture, not process RSS or a Windows measurement. An initial benchmark fixture used an unsupported append mode and failed before decoding; reran successfully with a valid writer.
+- Reviewed SciPy `wavfile.py` release v1.18.1 source and BSD-3-Clause license; source provenance and the reason for the fallback are recorded in `UPSTREAM_SOURCES.md`. No external code/dependency was added.
+- No weights, checkpoints, training data, optimizer updates or learned parameters were added.
 
 ## v0.23 verified batch
 
