@@ -1,0 +1,334 @@
+{
+  "environment": {
+    "python": "3.12.3",
+    "numpy": "2.5.5",
+    "platform": "Linux-6.12.115-adc.6-x86_64-with-glibc2.39",
+    "cpu_model": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz"
+  },
+  "workload": {
+    "sample_rate_hz": 16000,
+    "independent_patterns": 12,
+    "events_per_pattern": 10,
+    "band_families": [
+      130,
+      410,
+      1250,
+      3500
+    ],
+    "references_per_query": 12,
+    "piecewise_warp_variants_per_pattern": 3,
+    "reverb_and_noise": true,
+    "total_queries": 36
+  },
+  "fixed_alignment_top1": {
+    "correct": 23,
+    "accuracy": 0.6388888888888888,
+    "mean_top1_margin": 0.02277857643311696
+  },
+  "constrained_alignment_top1": {
+    "correct": 33,
+    "accuracy": 0.9166666666666666,
+    "mean_top1_margin": 0.026609769509134126
+  },
+  "comparison_latency_ms_per_query": {
+    "references": 12,
+    "median": 48.666230999999996,
+    "p95": 88.219993
+  },
+  "cases": [
+    {
+      "target": "pattern_0",
+      "warp_variant": 0,
+      "fixed_top1": "pattern_0",
+      "aligned_top1": "pattern_0",
+      "fixed_margin": 0.01512882255677539,
+      "aligned_margin": 0.013878474883599723
+    },
+    {
+      "target": "pattern_0",
+      "warp_variant": 1,
+      "fixed_top1": "pattern_0",
+      "aligned_top1": "pattern_0",
+      "fixed_margin": 0.031490264214772856,
+      "aligned_margin": 0.033043760074321304
+    },
+    {
+      "target": "pattern_0",
+      "warp_variant": 2,
+      "fixed_top1": "pattern_0",
+      "aligned_top1": "pattern_0",
+      "fixed_margin": 0.037715994497672156,
+      "aligned_margin": 0.03890451700708075
+    },
+    {
+      "target": "pattern_1",
+      "warp_variant": 0,
+      "fixed_top1": "pattern_1",
+      "aligned_top1": "pattern_1",
+      "fixed_margin": 0.03620358074514318,
+      "aligned_margin": 0.04844250930606975
+    },
+    {
+      "target": "pattern_1",
+      "warp_variant": 1,
+      "fixed_top1": "pattern_1",
+      "aligned_top1": "pattern_1",
+      "fixed_margin": 0.025383844928272947,
+      "aligned_margin": 0.03401883725569066
+    },
+    {
+      "target": "pattern_1",
+      "warp_variant": 2,
+      "fixed_top1": "pattern_1",
+      "aligned_top1": "pattern_1",
+      "fixed_margin": 0.041243062533995456,
+      "aligned_margin": 0.04198612771934995
+    },
+    {
+      "target": "pattern_2",
+      "warp_variant": 0,
+      "fixed_top1": "pattern_4",
+      "aligned_top1": "pattern_2",
+      "fixed_margin": 0.0061144969748112565,
+      "aligned_margin": 0.016988596615433726
+    },
+    {
+      "target": "pattern_2",
+      "warp_variant": 1,
+      "fixed_top1": "pattern_2",
+      "aligned_top1": "pattern_2",
+      "fixed_margin": 0.02092090598205887,
+      "aligned_margin": 0.02512305988276664
+    },
+    {
+      "target": "pattern_2",
+      "warp_variant": 2,
+      "fixed_top1": "pattern_2",
+      "aligned_top1": "pattern_2",
+      "fixed_margin": 0.03880048892154131,
+      "aligned_margin": 0.03676942231591296
+    },
+    {
+      "target": "pattern_3",
+      "warp_variant": 0,
+      "fixed_top1": "pattern_3",
+      "aligned_top1": "pattern_3",
+      "fixed_margin": 0.022031622303444576,
+      "aligned_margin": 0.03434170077733523
+    },
+    {
+      "target": "pattern_3",
+      "warp_variant": 1,
+      "fixed_top1": "pattern_3",
+      "aligned_top1": "pattern_3",
+      "fixed_margin": 0.02728464674845532,
+      "aligned_margin": 0.029209184972979974
+    },
+    {
+      "target": "pattern_3",
+      "warp_variant": 2,
+      "fixed_top1": "pattern_3",
+      "aligned_top1": "pattern_3",
+      "fixed_margin": 0.052470909521104,
+      "aligned_margin": 0.05494566251584532
+    },
+    {
+      "target": "pattern_4",
+      "warp_variant": 0,
+      "fixed_top1": "pattern_1",
+      "aligned_top1": "pattern_4",
+      "fixed_margin": 0.0008515240281242731,
+      "aligned_margin": 2.744782976527027e-05
+    },
+    {
+      "target": "pattern_4",
+      "warp_variant": 1,
+      "fixed_top1": "pattern_7",
+      "aligned_top1": "pattern_4",
+      "fixed_margin": 0.007864993016110322,
+      "aligned_margin": 0.01978772466992229
+    },
+    {
+      "target": "pattern_4",
+      "warp_variant": 2,
+      "fixed_top1": "pattern_4",
+      "aligned_top1": "pattern_4",
+      "fixed_margin": 0.00927013413044242,
+      "aligned_margin": 0.03233898757998033
+    },
+    {
+      "target": "pattern_5",
+      "warp_variant": 0,
+      "fixed_top1": "pattern_5",
+      "aligned_top1": "pattern_5",
+      "fixed_margin": 0.06518423879813384,
+      "aligned_margin": 0.059530568475490764
+    },
+    {
+      "target": "pattern_5",
+      "warp_variant": 1,
+      "fixed_top1": "pattern_4",
+      "aligned_top1": "pattern_4",
+      "fixed_margin": 0.004247307158068314,
+      "aligned_margin": 0.006649118649292296
+    },
+    {
+      "target": "pattern_5",
+      "warp_variant": 2,
+      "fixed_top1": "pattern_11",
+      "aligned_top1": "pattern_5",
+      "fixed_margin": 0.0037143662484917517,
+      "aligned_margin": 0.015340928194969128
+    },
+    {
+      "target": "pattern_6",
+      "warp_variant": 0,
+      "fixed_top1": "pattern_4",
+      "aligned_top1": "pattern_6",
+      "fixed_margin": 0.0008486144679900054,
+      "aligned_margin": 0.014298217892653065
+    },
+    {
+      "target": "pattern_6",
+      "warp_variant": 1,
+      "fixed_top1": "pattern_6",
+      "aligned_top1": "pattern_6",
+      "fixed_margin": 0.031130487541054297,
+      "aligned_margin": 0.030766060794152117
+    },
+    {
+      "target": "pattern_6",
+      "warp_variant": 2,
+      "fixed_top1": "pattern_6",
+      "aligned_top1": "pattern_6",
+      "fixed_margin": 0.002381705207032292,
+      "aligned_margin": 0.016051395798286516
+    },
+    {
+      "target": "pattern_7",
+      "warp_variant": 0,
+      "fixed_top1": "pattern_7",
+      "aligned_top1": "pattern_7",
+      "fixed_margin": 0.02390633690170807,
+      "aligned_margin": 0.030182877800756125
+    },
+    {
+      "target": "pattern_7",
+      "warp_variant": 1,
+      "fixed_top1": "pattern_7",
+      "aligned_top1": "pattern_7",
+      "fixed_margin": 0.08811042048372131,
+      "aligned_margin": 0.06647488313459382
+    },
+    {
+      "target": "pattern_7",
+      "warp_variant": 2,
+      "fixed_top1": "pattern_0",
+      "aligned_top1": "pattern_7",
+      "fixed_margin": 0.01808422697894374,
+      "aligned_margin": 0.011703277479735652
+    },
+    {
+      "target": "pattern_8",
+      "warp_variant": 0,
+      "fixed_top1": "pattern_1",
+      "aligned_top1": "pattern_8",
+      "fixed_margin": 0.02047482979563353,
+      "aligned_margin": 0.010546062046277282
+    },
+    {
+      "target": "pattern_8",
+      "warp_variant": 1,
+      "fixed_top1": "pattern_8",
+      "aligned_top1": "pattern_8",
+      "fixed_margin": 0.02918638183982325,
+      "aligned_margin": 0.04366302958010537
+    },
+    {
+      "target": "pattern_8",
+      "warp_variant": 2,
+      "fixed_top1": "pattern_8",
+      "aligned_top1": "pattern_8",
+      "fixed_margin": 0.014124013550999015,
+      "aligned_margin": 0.04238625832361631
+    },
+    {
+      "target": "pattern_9",
+      "warp_variant": 0,
+      "fixed_top1": "pattern_9",
+      "aligned_top1": "pattern_9",
+      "fixed_margin": 0.028624870730642904,
+      "aligned_margin": 0.020523179927679713
+    },
+    {
+      "target": "pattern_9",
+      "warp_variant": 1,
+      "fixed_top1": "pattern_2",
+      "aligned_top1": "pattern_2",
+      "fixed_margin": 0.002144689504769204,
+      "aligned_margin": 0.0013234398246791956
+    },
+    {
+      "target": "pattern_9",
+      "warp_variant": 2,
+      "fixed_top1": "pattern_9",
+      "aligned_top1": "pattern_9",
+      "fixed_margin": 0.012517513931087132,
+      "aligned_margin": 0.016751312366970472
+    },
+    {
+      "target": "pattern_10",
+      "warp_variant": 0,
+      "fixed_top1": "pattern_11",
+      "aligned_top1": "pattern_11",
+      "fixed_margin": 0.0117081818558753,
+      "aligned_margin": 0.0008966920328843386
+    },
+    {
+      "target": "pattern_10",
+      "warp_variant": 1,
+      "fixed_top1": "pattern_5",
+      "aligned_top1": "pattern_10",
+      "fixed_margin": 0.0008168556633020296,
+      "aligned_margin": 0.012493395395361429
+    },
+    {
+      "target": "pattern_10",
+      "warp_variant": 2,
+      "fixed_top1": "pattern_8",
+      "aligned_top1": "pattern_10",
+      "fixed_margin": 0.007077793754140194,
+      "aligned_margin": 0.012514817009694146
+    },
+    {
+      "target": "pattern_11",
+      "warp_variant": 0,
+      "fixed_top1": "pattern_11",
+      "aligned_top1": "pattern_11",
+      "fixed_margin": 0.03797941879687772,
+      "aligned_margin": 0.03917415702941707
+    },
+    {
+      "target": "pattern_11",
+      "warp_variant": 1,
+      "fixed_top1": "pattern_3",
+      "aligned_top1": "pattern_11",
+      "fixed_margin": 0.0032801592134216184,
+      "aligned_margin": 0.012238046817118375
+    },
+    {
+      "target": "pattern_11",
+      "warp_variant": 2,
+      "fixed_top1": "pattern_11",
+      "aligned_top1": "pattern_11",
+      "fixed_margin": 0.041711048067770706,
+      "aligned_margin": 0.03463797034904148
+    }
+  ],
+  "limitations": [
+    "Procedural synthetic event families only; no real SFX or semantic labels.",
+    "Warp curves, reverb, and noise are controlled simulations, not broad invariance evidence.",
+    "Reference ranking is not calibrated confidence or semantic recognition.",
+    "Linux comparison-stage timing is not full retrieval or target-hardware performance."
+  ]
+}

@@ -10,6 +10,8 @@ from nativeear import audio
 _BANDS = 32
 _MAX_SECONDS = 20
 _SIGNATURE_FRAMES = 96
+_DTW_BAND_FRAMES = 12
+_DTW_STEP_PENALTY = 0.02
 
 
 def _unit(values):
@@ -58,6 +60,7 @@ def _signature(x, sample_rate):
         return {
             "profile": None,
             "temporal": None,
+            "temporal_matrix": None,
             "spatial": None,
             "active_frames": 0,
             "active_duration_s": 0.0,
@@ -92,6 +95,7 @@ def _signature(x, sample_rate):
     temporal = np.clip(temporal, -4, 4)
     if np.max(np.std(temporal, axis=1)) < 1e-5:
         temporal_signature = None
+        temporal_matrix = None
     else:
         source_positions = np.linspace(0.0, 1.0, temporal.shape[1])
         target_positions = np.linspace(0.0, 1.0, _SIGNATURE_FRAMES)
@@ -99,6 +103,7 @@ def _signature(x, sample_rate):
             np.interp(target_positions, source_positions, row)
             for row in temporal
         ])
+        temporal_matrix = resampled
         temporal_signature = _unit(resampled.ravel())
 
     spatial = None
@@ -111,6 +116,7 @@ def _signature(x, sample_rate):
     return {
         "profile": profile,
         "temporal": temporal_signature,
+        "temporal_matrix": temporal_matrix,
         "spatial": spatial,
         "active_frames": last - first,
         "active_duration_s": max(0, last - first - 1) * hop / sample_rate,
@@ -125,10 +131,83 @@ def _cosine_similarity(left, right):
     return float(np.clip((np.dot(left, right) + 1) / 2, 0, 1))
 
 
+def _locally_aligned_similarity(left, right):
+    """Compare temporal frames with a band-limited monotone DTW path."""
+    if left is None or right is None:
+        return None
+    if left.shape != right.shape or left.ndim != 2:
+        raise ValueError("temporal signatures must have matching 2D shapes")
+
+    left_norm = np.linalg.norm(left, axis=0)
+    right_norm = np.linalg.norm(right, axis=0)
+    left_unit = np.divide(
+        left,
+        left_norm[None, :],
+        out=np.zeros_like(left),
+        where=left_norm[None, :] > 1e-10,
+    )
+    right_unit = np.divide(
+        right,
+        right_norm[None, :],
+        out=np.zeros_like(right),
+        where=right_norm[None, :] > 1e-10,
+    )
+    cosine = np.clip(left_unit.T @ right_unit, -1, 1)
+    frame_similarity = (cosine + 1) / 2
+    both_silent = (
+        (left_norm[:, None] <= 1e-10)
+        & (right_norm[None, :] <= 1e-10)
+    )
+    one_silent = (
+        (left_norm[:, None] <= 1e-10)
+        ^ (right_norm[None, :] <= 1e-10)
+    )
+    frame_similarity[both_silent] = 1
+    frame_similarity[one_silent] = 0
+    local_cost = 1 - frame_similarity
+
+    frame_count = local_cost.shape[0]
+    accumulated = np.full(
+        (frame_count + 1, frame_count + 1), np.inf, dtype=np.float64
+    )
+    path_length = np.zeros_like(accumulated, dtype=np.int32)
+    accumulated[0, 0] = 0
+    for row in range(1, frame_count + 1):
+        first_column = max(1, row - _DTW_BAND_FRAMES)
+        last_column = min(frame_count, row + _DTW_BAND_FRAMES)
+        for column in range(first_column, last_column + 1):
+            predecessors = (
+                accumulated[row - 1, column - 1],
+                accumulated[row - 1, column] + _DTW_STEP_PENALTY,
+                accumulated[row, column - 1] + _DTW_STEP_PENALTY,
+            )
+            choice = min(range(3), key=predecessors.__getitem__)
+            if choice == 0:
+                previous = (row - 1, column - 1)
+            elif choice == 1:
+                previous = (row - 1, column)
+            else:
+                previous = (row, column - 1)
+            accumulated[row, column] = (
+                predecessors[choice] + local_cost[row - 1, column - 1]
+            )
+            path_length[row, column] = path_length[previous] + 1
+
+    steps = path_length[frame_count, frame_count]
+    if steps == 0:
+        return None
+    distance = accumulated[frame_count, frame_count] / steps
+    return float(np.clip(1 - distance, 0, 1))
+
+
 def _compare_signatures(left_signature, right_signature, sample_rate):
     components = {
         "temporal_structure": _cosine_similarity(
             left_signature["temporal"], right_signature["temporal"]
+        ),
+        "locally_aligned_temporal_structure": _locally_aligned_similarity(
+            left_signature["temporal_matrix"],
+            right_signature["temporal_matrix"],
         ),
         "spectral_profile": _cosine_similarity(
             left_signature["profile"], right_signature["profile"]
@@ -141,7 +220,12 @@ def _compare_signatures(left_signature, right_signature, sample_rate):
     active = [
         (name, value, weight)
         for name, value, weight in (
-            ("temporal_structure", components["temporal_structure"], .7),
+            ("temporal_structure", components["temporal_structure"], .35),
+            (
+                "locally_aligned_temporal_structure",
+                components["locally_aligned_temporal_structure"],
+                .35,
+            ),
             ("spectral_profile", components["spectral_profile"], .3),
             ("stereo_balance", components["stereo_balance"], .1),
         )
@@ -179,9 +263,9 @@ def _compare_signatures(left_signature, right_signature, sample_rate):
 def compare_acoustic_events(left, right, sample_rate):
     """Compare two observed events using timbre and normalized temporal structure.
 
-    The temporal view is normalized to event duration, making it invariant to a
-    uniform global speed change. It is not a semantic classifier or a
-    pitch-invariant matcher.
+    The temporal view is normalized to event duration and includes both fixed
+    alignment and constrained local alignment. It is not a semantic classifier
+    or a pitch-invariant matcher.
     """
     if isinstance(sample_rate, (bool, np.bool_)) or not isinstance(
         sample_rate, (int, np.integer)

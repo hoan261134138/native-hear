@@ -33,6 +33,33 @@ def _event(order, seed=7):
     return samples + rng.normal(0, .0001, len(samples))
 
 
+def _tempo_event(order, seed):
+    rng = np.random.default_rng(seed)
+    samples = np.zeros(round(2.2 * SR))
+    for index, band in enumerate(order):
+        start = round((.05 + index * .20) * SR)
+        length = round(.085 * SR)
+        time_s = np.arange(length) / SR
+        frequency = (130, 410, 1250, 3500)[band]
+        tone = np.sin(2 * np.pi * frequency * time_s)
+        tone += .18 * np.sin(2 * np.pi * frequency * 1.013 * time_s)
+        samples[start:start + length] += (
+            tone * np.exp(-time_s * 16) * signal.windows.tukey(length, .25)
+        )
+    return samples + rng.normal(0, .00002, len(samples))
+
+
+def _piecewise_warp(samples, seed):
+    rng = np.random.default_rng(seed)
+    output_knots = np.linspace(0, 1, 7)
+    source_knots = np.r_[0, np.cumsum(rng.uniform(.07, .28, 6))]
+    source_knots /= source_knots[-1]
+    source_positions = np.interp(
+        np.linspace(0, 1, len(samples)), output_knots, source_knots
+    )
+    return np.interp(source_positions, np.linspace(0, 1, len(samples)), samples)
+
+
 class AcousticSimilarityV40(unittest.TestCase):
     def test_temporal_order_breaks_global_spectrum_tie(self):
         order = (0, 2, 1, 0, 1, 2)
@@ -59,6 +86,27 @@ class AcousticSimilarityV40(unittest.TestCase):
         self.assertEqual(ranked[0]["reference"], "matching_event")
         self.assertGreater(ranked[0]["similarity"], ranked[1]["similarity"])
         self.assertGreater(ranked[0]["components"]["temporal_structure"], .8)
+
+    def test_constrained_local_alignment_recovers_piecewise_tempo_match(self):
+        order = (0, 2, 1, 3, 3, 0, 2, 1, 1, 0)
+        matching = _tempo_event(order, seed=1)
+        query = _piecewise_warp(matching, seed=500)
+        impulse = np.r_[1., np.zeros(300), .25, np.zeros(200), .1]
+        query = signal.fftconvolve(query, impulse)[:len(query)]
+        query += np.random.default_rng(1).normal(0, .00008, len(query))
+
+        match = compare_acoustic_events(
+            query, _tempo_event(order, seed=2), SR
+        )
+        decoy = compare_acoustic_events(
+            query, _tempo_event(tuple(reversed(order)), seed=3), SR
+        )
+
+        self.assertGreater(
+            match["components"]["locally_aligned_temporal_structure"],
+            decoy["components"]["locally_aligned_temporal_structure"],
+        )
+        self.assertGreater(match["similarity"], decoy["similarity"])
 
     def test_antiphase_stereo_is_not_lost_by_downmix(self):
         reference = _event((0, 2, 1, 0, 1, 2))
@@ -87,6 +135,16 @@ class AcousticSimilarityV40(unittest.TestCase):
             )
         with self.assertRaises(ValueError):
             rank_acoustic_references(event, 16000.5, {})
+
+    def test_silence_abstains_without_local_alignment(self):
+        silence = np.zeros(SR)
+        event = _event((0, 2, 1, 0, 1, 2))
+        comparison = compare_acoustic_events(silence, event, SR)
+        self.assertIsNone(comparison["components"]["temporal_structure"])
+        self.assertIsNone(
+            comparison["components"]["locally_aligned_temporal_structure"]
+        )
+        self.assertIsNone(comparison["similarity"])
 
     def test_scoped_retrieval_compares_at_shared_native_rate(self):
         from deployment import Scope

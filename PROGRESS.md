@@ -18,6 +18,14 @@
 - Research inspected FFmpeg `ashowinfo` and PyAV source as candidate same-decode paths; neither was integrated because of checksum/log timestamp ambiguity and bundled native-library licensing/packaging scope, respectively. Details and exact source revisions are in `UPSTREAM_SOURCES.md`.
 - R1-02 timestamp decoding, R1-01 streaming seam quality, full-pipeline memory, Windows/Ryzen profiling, real-audio quality, and CapCut verification remain open. No model/data downloads, training, calibration, CapCut project access, release archive, or GitHub push.
 
+## v0.41 follow-on — constrained local-tempo reference matching
+
+- Extended the v0.40 temporal signature with a band-limited monotone DTW comparison, using normalized per-frame cosine evidence, a ±12-frame path band over 96 normalized frames, and a penalty for horizontal/vertical path steps. The fixed-alignment score remains in the fusion; local alignment is additional evidence, not an unconstrained matcher. This applies established DTW, not a novelty claim.
+- On 12 independently generated 10-event patterns with four frequency families, each queried under three deterministic piecewise timing warps plus synthetic echo and noise (36 queries, 12 references each), fixed-alignment ranking selected the correct pattern **23/36 (63.9%)**; fused constrained alignment selected **33/36 (91.7%)**. This constructed result is not real-SFX accuracy, open-set recognition, or semantic evidence.
+- The comparison stage took **48.7 ms median / 88.2 ms p95 per query across 12 references** on this Linux host. It excludes media decode/signature extraction and is not a Windows/Ryzen measurement.
+- Focused tests cover local-warp discrimination, existing gain/EQ/global-speed and stereo cases, silence abstention, and scoped retrieval. Details and repeatable source are in `benchmarks/acoustic_similarity_warp_v41.py` and its JSON.
+- No weights, datasets, fitting, training, optimizer updates, cloud services, or CapCut projects were used. Real reference evaluation and target-hardware profiling remain gates.
+
 # NativeEar v0.39 progress
 
 ## v0.39 verified batch
