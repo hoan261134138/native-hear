@@ -25,7 +25,7 @@ R0 implementation batch: **implemented and base-verified**.
 - Torchaudio/weights/data: none used or downloaded.
 - Training/optimizer updates: none performed.
 - 48 kHz 1-second `features` development-container microbenchmark: 2.651 ms p50, 2.809 ms p95 over 100 warm runs. This is not a Windows end-to-end result.
-- Source release `NativeEar-v0.21-source.zip` SHA-256: `046fc97e9e3d1b02e1fb98d31fc0626660dbe09b930bc98ed3225d7a6a2ca3da`.
+- Source release SHA-256 is recorded in the repository-level `RELEASE_SHA256.txt` artifact.
 
 ## Environment
 
