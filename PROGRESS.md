@@ -1,3 +1,13 @@
+# NativeEar v0.38 progress
+
+## v0.38 verified batch
+
+- Added the read-only local `inspect_audio_timing` MCP tool. It streams decoded PCM to count sample indexes, inspects FFprobe packet PTS and skip/discard metadata, and reports those domains separately. It never claims packet-to-sample mapping, gap-free audio or timeline alignment; codec delay side data is reported but not applied.
+- A generated 1 s, 16 kHz AAC fixture exposed why this distinction matters: FFprobe reported 1,024 skip samples, while FFmpeg emitted 16,384 decoded frames (1.024 s) for a nominal 16,000-sample stream. The inspector reports the 24 ms duration difference and leaves source PTS-to-sample mapping unknown. A WAV with no explicit stream start time correctly returns unknown packet coverage rather than assuming zero.
+- Added fail-closed tests for incomplete skip-sample side data, packet timing, decoded counts, MCP response, and unchanged render coverage behavior. Focused render/timing suite: 11 passed. Cumulative base-only suite: 161 passed, 0 skipped. Full explicit allowlist: 197 tests, 10 import errors because optional Torch is unavailable, 187 remaining passed, 0 skipped.
+- Seven Linux inspections of a generated 2 s, 16 kHz mono AAC file (33 packets): p50 170.802 ms, p95 208.997 ms, median Python-traced peak 1,106,884 bytes. The iterator counts PCM without retaining the whole waveform; traced memory is not process RSS or a Windows measurement.
+- This partially advances R1-02. A timestamp-preserving decoder with reliable packet-to-output-frame association, priming/padding correction and explicit gap spans remains open. No codec correction, training, data downloads, semantic-hearing claims or CapCut edits.
+
 # NativeEar v0.37 progress
 
 ## v0.37 verified batch

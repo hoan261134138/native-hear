@@ -1,7 +1,8 @@
-import json,shutil,subprocess,tempfile,unittest
+import json,shutil,subprocess,tempfile,unittest,wave
 from pathlib import Path
+from unittest.mock import patch
 from deployment import Scope
-from render_coverage_v20 import assess_extent,assess_packet_pts,inspect_render
+from render_coverage_v20 import _audio_packet_records,assess_extent,assess_packet_pts,inspect_audio_timing,inspect_render
 from mcp_local import Server
 
 class RenderCoverage(unittest.TestCase):
@@ -37,6 +38,54 @@ class RenderCoverage(unittest.TestCase):
         self.assertEqual(result['status'],'discontinuous_packet_timestamps')
         self.assertEqual(result['cumulative_deviation']['reason'],'accumulated_subtolerance_packet_offsets')
         self.assertGreater(result['max_cumulative_offset_s'],.02)
+    def test_skip_sample_side_data_is_reported_but_not_applied(self):
+        response={'packets':[{'pts_time':'0.0','duration_time':'0.1','side_data_list':[{'side_data_type':'Skip Samples','skip_samples':'1024','discard_padding':'12'}]}]}
+        with patch('render_coverage_v20._run',return_value=json.dumps(response).encode()) as run:
+            packets,delay=_audio_packet_records(Path('local.wav'))
+        self.assertEqual(run.call_args.args[0][0],'ffprobe')
+        self.assertEqual(assess_packet_pts(packets,0,.1)['status'],'continuous_packet_timestamps')
+        self.assertEqual(delay['status'],'reported')
+        self.assertEqual((delay['skip_samples'],delay['discard_padding_samples']),(1024,12))
+        self.assertFalse(delay['applied_to_decoded_samples'])
+        incomplete={'packets':[{'pts_time':'0.0','duration_time':'0.1','side_data_list':[{'side_data_type':'Skip Samples','skip_samples':'1024'}]}]}
+        with patch('render_coverage_v20._run',return_value=json.dumps(incomplete).encode()):
+            _,unknown_delay=_audio_packet_records(Path('local.wav'))
+        self.assertEqual(unknown_delay['status'],'unknown')
+        self.assertFalse(unknown_delay['applied_to_decoded_samples'])
+    @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'),'ffmpeg required')
+    def test_audio_timing_keeps_packet_and_decoded_sample_domains_separate(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/'audio.wav'
+            with wave.open(str(p),'wb') as f:
+                f.setnchannels(1);f.setsampwidth(2);f.setframerate(16000);f.writeframes(b'\0\0'*16000)
+            scope=Scope([d]);result=inspect_audio_timing(scope,p.name)
+            via_mcp=Server(scope).call('inspect_audio_timing',{'media':p.name})
+        self.assertEqual(result['status'],'unknown')
+        self.assertEqual(result['decoded_sample_coverage']['end_sample'],16000)
+        self.assertEqual(result['decoded_sample_coverage']['sample_rate'],16000)
+        self.assertIsNone(result['container_stream']['start_s'])
+        self.assertAlmostEqual(result['container_stream']['duration_s'],1.)
+        self.assertEqual(result['packet_pts_coverage']['status'],'unknown')
+        self.assertEqual(result['source_pts_to_sample_mapping']['status'],'unknown')
+        self.assertFalse(result['gap_free_verified'])
+        self.assertFalse(result['codec_delay_metadata']['applied_to_decoded_samples'])
+        self.assertEqual(json.loads(via_mcp['content'][0]['text']),result)
+    @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'),'ffmpeg required')
+    def test_aac_skip_samples_are_reported_without_mapping_to_pcm(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/'audio.m4a'
+            subprocess.run(['ffmpeg','-nostdin','-v','error','-f','lavfi','-i','sine=frequency=440:sample_rate=16000:duration=1','-c:a','aac','-b:a','64k',str(p)],check=True,timeout=30)
+            result=inspect_audio_timing(Scope([d]),p.name)
+        self.assertEqual(result['codec_delay_metadata']['status'],'reported')
+        self.assertGreater(result['codec_delay_metadata']['skip_samples'],0)
+        self.assertFalse(result['codec_delay_metadata']['applied_to_decoded_samples'])
+        self.assertGreaterEqual(result['decoded_sample_coverage']['end_sample'],16000)
+        self.assertAlmostEqual(
+            result['decoded_vs_container_duration_s'],
+            result['decoded_sample_coverage']['decoded_duration_s']-result['container_stream']['duration_s'],
+        )
+        self.assertEqual(result['source_pts_to_sample_mapping']['status'],'unknown')
+        self.assertFalse(result['gap_free_verified'])
     @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'),'ffmpeg required')
     def test_real_render_and_mcp(self):
         with tempfile.TemporaryDirectory() as d:

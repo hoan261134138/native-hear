@@ -1,8 +1,8 @@
-"""Conservative render extent and packet-PTS check; neither proves gap-free audio."""
+"""Conservative packet/decoded-audio timing inspection; neither proves gap-free audio."""
 import argparse,json,math,shutil
 from deployment import Scope,MEDIA
 from decision_v13 import file_hash
-from nativeear_v5 import decode_media,_run
+from nativeear_v5 import decode_media,iter_decode_media,_run
 
 
 def assess_extent(video_start,video_duration,audio_start,audio_duration,decoded_duration,tolerance_s=.02):
@@ -49,14 +49,113 @@ def assess_packet_pts(packets,audio_start,audio_duration,tolerance_s=.02):
     status='continuous_packet_timestamps' if not gaps and not overlaps and not extent_overrun and cumulative_deviation is None else 'discontinuous_packet_timestamps'
     return {'status':status,'packet_count':len(intervals),'head_offset_s':intervals[0][0]-audio_start,'tail_offset_s':expected_end-intervals[-1][1],'gaps':gaps,'overlaps':overlaps,'outside_stream_extent':extent_overrun,'cumulative_deviation':cumulative_deviation,'max_cumulative_offset_s':max_cumulative_offset,'gap_free_verified':False,'warning':'Packet timestamp continuity does not prove decoded sample continuity, audible continuity, or AV synchronization.'}
 
-def _audio_packet_pts(path):
-    raw=_run(['ffprobe','-v','error','-protocol_whitelist','file,pipe','-select_streams','a:0','-show_packets','-show_entries','packet=pts_time,duration_time','-of','csv=p=0',str(path)],timeout=30)
-    rows=[]
-    for line in raw.decode('ascii','strict').splitlines():
-        fields=line.strip().split(',')
-        if len(fields)!=2:return []
-        rows.append((fields[0],fields[1]))
-    return rows
+def _audio_packet_records(path):
+    raw=_run(['ffprobe','-v','error','-protocol_whitelist','file,pipe','-select_streams','a:0','-show_packets','-show_entries','packet=pts_time,duration_time,side_data_list','-of','json',str(path)],timeout=30)
+    packets=json.loads(raw).get('packets',[])
+    if not isinstance(packets,list):raise ValueError('ffprobe packet metadata is malformed')
+    records=[];skip_samples=0;discard_padding=0;skip_records=0;unknown_skip_metadata=False
+    for packet in packets:
+        if not isinstance(packet,dict):raise ValueError('ffprobe packet metadata is malformed')
+        records.append({'pts_time':packet.get('pts_time'),'duration_time':packet.get('duration_time')})
+        side_data=packet.get('side_data_list',[])
+        if not isinstance(side_data,list):raise ValueError('ffprobe packet side data is malformed')
+        for item in side_data:
+            if not isinstance(item,dict):raise ValueError('ffprobe packet side data is malformed')
+            if item.get('side_data_type')!='Skip Samples':continue
+            skip_records+=1
+            values=(item.get('skip_samples'),item.get('discard_padding'))
+            if any(value is None for value in values):
+                unknown_skip_metadata=True
+                continue
+            try:skip_samples+=int(values[0]);discard_padding+=int(values[1])
+            except (TypeError,ValueError) as exc:raise ValueError('ffprobe skip-sample metadata is invalid') from exc
+            if min(int(values[0]),int(values[1]))<0:raise ValueError('ffprobe skip-sample metadata cannot be negative')
+    if unknown_skip_metadata:
+        delay={'status':'unknown','skip_records':skip_records,'reason':'skip-sample side data is incomplete','applied_to_decoded_samples':False}
+    elif skip_records:
+        delay={'status':'reported','skip_records':skip_records,'skip_samples':skip_samples,'discard_padding_samples':discard_padding,'applied_to_decoded_samples':False}
+    else:
+        delay={'status':'not_reported','skip_records':0,'applied_to_decoded_samples':False,'warning':'No skip-sample side data was reported; this does not establish zero codec delay.'}
+    return records,delay
+
+def _unknown_packet_coverage(reason,packet_count=0):
+    return {'status':'unknown','reason':reason,'packet_count':packet_count,'gaps':[],'overlaps':[],'cumulative_deviation':None,'max_cumulative_offset_s':0.,'gap_free_verified':False}
+
+def inspect_audio_timing(scope,media,max_seconds=20,tolerance_s=.02):
+    """Inspect packet PTS and decoded sample count separately; do not infer their mapping."""
+    if type(max_seconds) not in (int,float) or not math.isfinite(max_seconds) or not 0<max_seconds<=60:
+        raise ValueError('max_seconds must be finite and in (0,60]')
+    if type(tolerance_s) not in (int,float) or not math.isfinite(tolerance_s) or not 0<=tolerance_s<=.1:
+        raise ValueError('tolerance_s must be finite and in [0,.1]')
+    p=scope.path(media,MEDIA);before=file_hash(p)
+    if not shutil.which('ffprobe') or not shutil.which('ffmpeg'):raise ValueError('installed FFmpeg and ffprobe required')
+    metadata=json.loads(_run(['ffprobe','-v','error','-protocol_whitelist','file,pipe','-select_streams','a:0','-show_entries','stream=start_time,duration,sample_rate,channels','-of','json',str(p)],timeout=15))
+    streams=metadata.get('streams',[])
+    if len(streams)!=1:raise ValueError('exactly one selected audio stream is required')
+    stream=streams[0]
+    try:
+        sample_rate=int(stream['sample_rate']);channels=int(stream['channels'])
+    except (TypeError,ValueError,KeyError) as exc:raise ValueError('audio sample rate or channel count unavailable') from exc
+    try:audio_start=float(stream['start_time'])
+    except (TypeError,ValueError,KeyError):audio_start=None
+    if audio_start is not None and not math.isfinite(audio_start):audio_start=None
+    try:audio_duration=float(stream['duration'])
+    except (TypeError,ValueError,KeyError):audio_duration=None
+    if audio_duration is not None and (not math.isfinite(audio_duration) or audio_duration<=0):audio_duration=None
+    if audio_duration is None and stream.get('duration_ts') is not None and stream.get('time_base'):
+        try:
+            numerator,denominator=(int(value) for value in stream['time_base'].split('/'))
+            if numerator<=0 or denominator<=0:raise ValueError
+            audio_duration=float(int(stream['duration_ts'])*numerator/denominator)
+        except (AttributeError,TypeError,ValueError):audio_duration=None
+    if audio_duration is not None and audio_duration>max_seconds:
+        raise ValueError('audio exceeds duration limit; supply a shorter segment')
+    decoded_samples=0;decoded_rate=None;decoded_channels=None
+    for chunk in iter_decode_media(p,max_seconds=max_seconds):
+        if chunk.start_sample!=decoded_samples:raise ValueError('decoded PCM sample indexes are discontinuous')
+        if decoded_rate is None:decoded_rate=chunk.sample_rate;decoded_channels=chunk.samples.shape[1]
+        if chunk.sample_rate!=decoded_rate or chunk.samples.shape[1]!=decoded_channels:
+            raise ValueError('decoder changed sample rate or channel count mid-stream')
+        decoded_samples=chunk.end_sample
+    if decoded_rate is None:raise ValueError('media contains no decoded audio samples')
+    if decoded_rate!=sample_rate or decoded_channels!=channels:
+        raise ValueError('decoded sample rate or channel count conflicts with container metadata')
+    packet_records,codec_delay=_audio_packet_records(p)
+    if audio_start is None or audio_duration is None:
+        packet_coverage=_unknown_packet_coverage('audio stream PTS extents unavailable',len(packet_records))
+    else:
+        packet_coverage=assess_packet_pts(packet_records,audio_start,audio_duration,tolerance_s)
+    if file_hash(p)!=before:raise ValueError('media changed during timing inspection')
+    packet_status=packet_coverage['status']
+    decoded_duration=decoded_samples/decoded_rate
+    decoded_difference=decoded_duration-audio_duration if audio_duration is not None else None
+    status=('discontinuous_packet_timestamps' if packet_status=='discontinuous_packet_timestamps'
+            else 'decoded_duration_mismatch' if packet_status=='continuous_packet_timestamps' and decoded_difference is not None and abs(decoded_difference)>tolerance_s
+            else 'packet_timing_consistent_not_decoded_continuity' if packet_status=='continuous_packet_timestamps'
+            else 'unknown')
+    return {
+        'status':status,
+        'packet_pts_coverage':packet_coverage,
+        'decoded_sample_coverage':{
+            'status':'observed_decoded_samples','start_sample':0,'end_sample':decoded_samples,
+            'sample_rate':decoded_rate,'channels':decoded_channels,
+            'decoded_duration_s':decoded_duration,'basis':'decoder_output_frames_only',
+        },
+        'decoded_vs_container_duration_s':decoded_difference,
+        'container_stream':{
+            'start_s':audio_start,'duration_s':audio_duration,
+            'sample_rate':sample_rate,'channels':channels,
+        },
+        'codec_delay_metadata':codec_delay,
+        'source_pts_to_sample_mapping':{
+            'status':'unknown',
+            'reason':'packet timestamps and decoded output frames are inspected separately; packet-to-frame association and codec delay are not applied',
+        },
+        'gap_free_verified':False,
+        'timeline_alignment_verified':False,
+        'sha256':before,
+        'warning':'Packet PTS and decoded sample indexes are separate observations. No packet-to-sample mapping, codec-delay correction, gap-free audio or timeline synchronization is claimed.',
+    }
 
 
 def inspect_render(scope,media,tolerance_s=.02):
@@ -71,10 +170,11 @@ def inspect_render(scope,media,tolerance_s=.02):
     if not all(math.isfinite(x) for x in ext) or not 0<ext[1]<=20 or not 0<ext[3]<=20:raise ValueError('inspect a finite render of at most 20 seconds')
     x,sr=decode_media(p,max_seconds=20)
     r=assess_extent(*ext,len(x)/sr,tolerance_s)
-    packet_coverage=assess_packet_pts(_audio_packet_pts(p),ext[2],ext[3],tolerance_s)
+    packet_records,codec_delay=_audio_packet_records(p)
+    packet_coverage=assess_packet_pts(packet_records,ext[2],ext[3],tolerance_s)
     if packet_coverage['status']!='continuous_packet_timestamps' and r['status']=='extent_consistent':
         r['status']='reanalyze'
-    r.update(video_start_s=ext[0],video_duration_s=ext[1],audio_start_s=ext[2],audio_duration_s=ext[3],decoded_duration_s=len(x)/sr,decoded_samples=len(x),sample_rate=sr,channels=x.shape[1],packet_pts_coverage=packet_coverage,sha256=before)
+    r.update(video_start_s=ext[0],video_duration_s=ext[1],audio_start_s=ext[2],audio_duration_s=ext[3],decoded_duration_s=len(x)/sr,decoded_samples=len(x),sample_rate=sr,channels=x.shape[1],packet_pts_coverage=packet_coverage,codec_delay_metadata=codec_delay,sha256=before)
     if file_hash(p)!=before:raise ValueError('render changed during inspection')
     return r
 

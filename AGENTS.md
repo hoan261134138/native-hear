@@ -5,6 +5,7 @@
 - Keep media processing bounded. Do not remove legacy duration limits until every consumer supports chunking, cancellation, explicit coverage and bounded memory.
 - WAV fallback paths must stay frame-chunked; never silently retry a whole-file read when memory mapping is unsupported.
 - Distinguish decoded-sample coverage from media presentation timestamps and continuity. Unknown coverage is not silence; matching durations do not prove synchronization.
+- Keep packet PTS, decoded output sample indexes, and codec skip/discard metadata in separate evidence fields unless a per-codec mapping is validated; never trim or label PCM gaps from packet metadata alone.
 - Packet continuity gates must account for accumulated sub-tolerance timestamp offsets, not just compare adjacent packet pairs independently.
 - Boundary-aware onset context must be actual contiguous same-stream PCM chunks; caller-asserted padding, pre-roll duration or boundary labels are not evidence. Events whose support crosses a clip edge remain censored candidates.
 - A chunk ending near an event may use only contiguous same-stream PCMChunk post-roll to observe right-side support; local thresholding is still not seam-equivalence.

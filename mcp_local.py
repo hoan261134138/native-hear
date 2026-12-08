@@ -36,6 +36,7 @@ class Server:
         result.append(tool('route_timing_advisory','Offline read-only routing of a local timing report and optional externally obtained advisory response; no paid calls or editing authorization.',{'report':'string','response':'string'},['report']))
         result.append(tool('rank_audio_text_candidates','Optional explicit local audio-text alignment checkpoint; candidate similarities only, no verified semantic labels or training.',{'media':'string','candidates':'string','model':'string'},['media','candidates']))
         result.append(tool('inspect_render_coverage','Check audio/video stream extents and actual decoded audio duration; missing coverage is unknown, not silence. No gap-free or synchronization claim.',{'media':'string','tolerance_s':'number'},['media']))
+        result.append(tool('inspect_audio_timing','Inspect packet PTS separately from decoded sample indexes; no packet-to-sample mapping, codec-delay correction or gap-free claim.',{'media':'string','max_seconds':'number','tolerance_s':'number'},['media']))
         if self.allow_audio and self.version in ('2025-11-25','2025-06-18','2025-03-26'):result.append(tool('get_audio_excerpt','Return actual PCM WAV content to an audio-capable host. Explicit export permission required; no semantic hearing guarantee.',{'media':'string','start_s':'number','duration_s':'number'},['media','start_s','duration_s']))
         return result
     def call(self,name,args,cancel=None):
@@ -52,6 +53,9 @@ class Server:
         if name=='inspect_render_coverage':
             from render_coverage_v20 import inspect_render
             result=inspect_render(self.scope,**args)
+        elif name=='inspect_audio_timing':
+            from render_coverage_v20 import inspect_audio_timing
+            result=inspect_audio_timing(self.scope,**args)
         elif name=='rank_audio_text_candidates':
             from nativeear_v19 import candidate_rank
             result=candidate_rank(self.scope,**args)

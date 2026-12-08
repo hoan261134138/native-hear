@@ -141,3 +141,7 @@ The attack iterator preserves incremental fixed-block reports by default and add
 ## v0.37 — retain the preceding novelty frame with minimum context
 
 The v0.36 40 ms half-window context omitted 5 ms of support needed to calculate the first core frame's backward novelty difference. The analyzer now defaults to half the longest window plus one hop and rejects shorter explicit contexts. Across the 60-case synthetic sweep, the minimum-safe default preserved direct-detector numerical parity. A controlled Linux A/B showed lower decode-to-report latency, traced allocation and queued PCM versus 100 ms context; these remain host/synthetic measurements, not Windows target or semantic-quality results. See `ENGINEERING_V37.md`.
+
+## v0.38 — separate packet timing from decoded samples
+
+Added the local read-only `inspect_audio_timing` tool. It reports packet PTS coverage, observed decoded frame counts, stream duration differences and FFprobe skip/discard metadata in separate fields. Codec side data is never applied to decoded output, and packet timestamps are not mapped onto PCM sample indexes; missing stream PTS extents remain `unknown`. A generated AAC fixture showed nonzero skip metadata and decoded duration beyond nominal stream duration, validating the need to keep those observations distinct. This partially advances R1-02; an association-preserving decoder and explicit sample-gap spans remain open. See `ENGINEERING_V38.md`.
