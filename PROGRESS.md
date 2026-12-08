@@ -1,4 +1,13 @@
-# NativeEar v0.26 progress
+# NativeEar v0.27 progress
+
+## v0.27 real-tool validation
+
+- Installed FFmpeg/ffprobe 6.1.1 from system packages for validation only. The GPL-enabled system build was not copied into the repository or release.
+- Real `test_media_decode_and_limit` and `test_real_render_and_mcp` both pass. Cumulative base-only suite: 144 passed, 0 skipped; focused safety/packet/bridge suite: 28 passed, 0 skipped.
+- Full explicit no-training allowlist: 180 tests, 10 errors from missing optional PyTorch imports, 170 passed, 0 skipped. The PyTorch wheel is not cached, the configured apt repository has no `python3-torch` candidate, and outbound DNS had already blocked the CPU wheel attempt. No training or artifact download attempted.
+- Corrected streaming FLAC measurement: synthetic 10-second, 48 kHz stereo, FFmpeg 6.1.1, immediate per-chunk consumption, 8,192-frame chunks, seven runs: p50 97.87 ms, p95 117.44 ms, median Python-traced peak 0.45 MiB; exact parity to the int16 reference (maximum absolute error 0). This is not process RSS or Windows performance.
+- The first measurement harness retained all output chunks and was not a bounded-consumer memory measurement; it was discarded in favor of the immediate-consumption rerun.
+- No model weights, training data, learned parameters or third-party executables are present in the repository or release.
 
 ## v0.26 verified batch
 

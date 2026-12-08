@@ -97,3 +97,7 @@ Render packet inspection now tracks signed cumulative offsets in addition to pai
 ## v0.26 — sufficient centered-window pre-roll
 
 The spectral detector now requires real contiguous pre-roll at least half the longest centered STFT window to claim complete left context. If pre-roll is absent or shorter, events in the remaining unobserved support are returned as censored candidates, while events beyond that region remain detectable. Synthetic edge/interior tests and cumulative regression pass; detector timing and full-array processing remain limitations. See `ENGINEERING_V26.md`.
+
+## v0.27 — real FFmpeg validation checkpoint
+
+System FFmpeg/ffprobe 6.1.1 enabled real FLAC decode and disposable MP4 render coverage tests. The base-only suite passes with no skips; full explicit allowlist remains blocked on optional Torch imports. The package is not bundled or added as a required dependency. The source remains unchanged from v0.26; this checkpoint records verification and the corrected streaming benchmark. See `ENGINEERING_V27.md`.
